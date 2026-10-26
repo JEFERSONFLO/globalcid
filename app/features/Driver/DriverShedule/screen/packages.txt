@@ -1,0 +1,56 @@
+{driver.bus?.allowPackages && (
+          <>
+            <View style={styles.packageSection}>
+              <Text style={styles.sectionTitle}>¿Llevas un paquete?</Text>
+              <TouchableOpacity
+                style={[
+                  styles.packageButton,
+                  selectedPackage && styles.packageButtonSelected,
+                  !driver?.bus?.allowPackages && styles.packageButtonDisabled,
+                ]}
+                onPress={handlePackageToggle}
+                disabled={!driver?.bus?.allowPackages}
+              >
+                <View style={styles.packageContent}>
+                  <Package
+                    size={32}
+                    color={selectedPackage ? colors.white : colors.primary}
+                  />
+                  <View style={styles.packageTextContainer}>
+                    <Text
+                      style={[
+                        styles.packageButtonText,
+                        selectedPackage && styles.packageButtonTextSelected,
+                      ]}
+                    >
+                      {selectedPackage
+                        ? "Paquete seleccionado"
+                        : "Agregar paquete"}
+                    </Text>
+                    {driver?.bus?.allowPackages ? (
+                      <Text style={styles.packageDetails}>
+                        Tamaño: {driver.bus.maxSize} • Peso:{" "}
+                        {driver.bus.maxWeight}
+                        kg max
+                      </Text>
+                    ) : (
+                      <Text style={styles.packageDisabledText}>
+                        No disponible para este vehículo
+                      </Text>
+                    )}
+                  </View>
+                </View>
+                <View
+                  style={[
+                    styles.packageCheckbox,
+                    selectedPackage && styles.packageCheckboxSelected,
+                  ]}
+                >
+                  {selectedPackage && (
+                    <Ionicons name="checkmark" size={20} color={colors.white} />
+                  )}
+                </View>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}

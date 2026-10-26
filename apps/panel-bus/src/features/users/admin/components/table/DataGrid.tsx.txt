@@ -1,0 +1,148 @@
+import {
+  Avatar,
+  Card,
+  CardContent,
+  Chip,
+  Grid as MuiGrid,
+  TablePagination,
+  Typography,
+} from "@mui/material";
+import { DataGrid, GridToolbar } from "@mui/x-data-grid";
+
+import { useState } from "react";
+import type { AdminUser } from "../../types/admin.type";
+import { getUserColumns } from "./Columns";
+
+interface UsersTableProps {
+  users: AdminUser[];
+  onView: (user: AdminUser) => void;
+  onEdit: (id: string) => void;
+  onDelete: (id: string) => void;
+  viewMode: "table" | "card";
+  selectedUsers: string[];
+  onSelectUsers: React.Dispatch<React.SetStateAction<string[]>>;
+  getRowId: (row: AdminUser) => string;
+}
+
+export function UsersTable({
+  users,
+  onView,
+  onEdit,
+  onDelete,
+  viewMode,
+  selectedUsers,
+  onSelectUsers,
+  getRowId,
+}: UsersTableProps) {
+  void selectedUsers
+  void onSelectUsers
+  void getRowId
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(12);
+
+  const handleChangePage = (_: unknown, newPage: number) => {
+    setPage(newPage);
+  };
+
+  const handleChangeRowsPerPage = (
+    event: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    setRowsPerPage(parseInt(event.target.value, 10));
+    setPage(0);
+  };
+
+  const paginatedUsers = users.slice(
+    page * rowsPerPage,
+    page * rowsPerPage + rowsPerPage
+  );
+
+  // Función para obtener el color del chip según el estado
+  const getStatusColor = (isActive: boolean) => {
+    return isActive ? "success" : "error";
+  };
+
+  // Función para obtener el texto del estado en español
+  const getStatusText = (isActive: boolean) => {
+    return isActive ? "Activo" : "Inactivo";
+  };
+
+  if (viewMode === "card") {
+    return (
+      <>
+        <MuiGrid container spacing={2}>
+          {paginatedUsers.map((user) => (
+            <Card
+              variant="outlined"
+              sx={{ display: "flex", alignItems: "center", p: 2, gap: 2 }}
+              onClick={() => onView(user)}
+            >
+              <Avatar src={user.avatar} alt={user.name} />
+              <CardContent sx={{ flexGrow: 1 }}>
+                <Typography variant="subtitle1">{user.name}</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {user.email}
+                </Typography>
+                <Chip
+                  label={getStatusText(user.isActive)}
+                  color={getStatusColor(user.isActive)}
+                  size="small"
+                  sx={{ mt: 1 }}
+                />
+              </CardContent>
+            </Card>
+          ))}
+        </MuiGrid>
+
+        <TablePagination
+          component="div"
+          count={users.length}
+          page={page}
+          onPageChange={handleChangePage}
+          rowsPerPage={rowsPerPage}
+          onRowsPerPageChange={handleChangeRowsPerPage}
+          rowsPerPageOptions={[12, 24, 48]}
+        />
+      </>
+    );
+  }
+
+  // modo tabla por defecto
+  return (
+    <DataGrid
+      rows={users}
+      columns={getUserColumns(onView, onEdit, onDelete)}
+      getRowId={(row) => row.id}
+      slots={{ toolbar: GridToolbar }}
+      slotProps={{
+        toolbar: {
+          showQuickFilter: true,
+          printOptions: { disableToolbarButton: true },
+          csvOptions: { disableToolbarButton: true },
+        },
+      }}
+      checkboxSelection
+      initialState={{
+        pagination: {
+          paginationModel: { pageSize: 10, page: 0 },
+        },
+      }}
+      sx={{
+        bgcolor: "background.default",
+        color: "text.primary",
+        "& .MuiDataGrid-cell": {
+          color: "inherit",
+        },
+        "& .MuiDataGrid-columnHeaders": {
+          backgroundColor: "background.paper",
+          color: "inherit",
+        },
+        "& .MuiDataGrid-row:hover": {
+          backgroundColor: "action.hover",
+        },
+        "& .MuiDataGrid-cell:focus, & .MuiDataGrid-columnHeader:focus": {
+          outline: "none",
+        },
+      }}
+    />
+  );
+}

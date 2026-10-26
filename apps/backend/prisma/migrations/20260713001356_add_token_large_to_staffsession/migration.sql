@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "StaffSession" ALTER COLUMN "token" SET DATA TYPE VARCHAR(768),
+ALTER COLUMN "session_token" SET DATA TYPE VARCHAR(768);

@@ -1,0 +1,116 @@
+/* import React from 'react';
+import { Text, View, StyleSheet, Dimensions, Button, Linking, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import MapView, { Marker } from 'react-native-maps';
+
+import Header from '../SelectDestination/components/Header/Header';
+
+const { width, height } = Dimensions.get('window');
+
+const LocationScreen = () => {
+    const { pickup, coords } = useUserLocation();
+
+    const handleConfirmLocation = () => {
+        if (coords) {
+            Alert.alert(
+                'Ubicación confirmada',
+                `Has confirmado tu ubicación en: ${pickup}`,
+                [{ text: 'OK', onPress: () => console.log('OK Pressed') }]
+            );
+        } else {
+            Alert.alert('Ubicación no disponible');
+        }
+    };
+
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            <Header />
+            <View style={styles.container}>
+                {coords ? (
+                    <>
+                        <View style={styles.mapContainer}>
+                            <MapView
+                                style={styles.map}
+                                initialRegion={{
+                                    latitude: coords.latitude,
+                                    longitude: coords.longitude,
+                                    latitudeDelta: 0.01,
+                                    longitudeDelta: 0.01,
+                                }}
+                                mapType="standard"
+                                showsUserLocation={true}
+                                followsUserLocation={true}
+                            >
+                                <Marker coordinate={coords} title="Tu ubicación" />
+                            </MapView>
+                        </View>
+
+                        <View style={styles.infoContainer}>
+                            <Text style={styles.text}>Ubicación: {pickup}</Text>
+                            <Text style={styles.text}>Lat: {coords.latitude.toFixed(6)}</Text>
+                            <Text style={styles.text}>Lng: {coords.longitude.toFixed(6)}</Text>
+                        </View>
+
+                        <View style={styles.buttonContainer}>
+                            <Button
+                                title="Confirmar ubicación"
+                                onPress={handleConfirmLocation}
+                                color="#333"
+                            />
+                        </View>
+                    </>
+                ) : (
+                    <View style={styles.loadingContainer}>
+                        <Text style={styles.loadingText}>Obteniendo ubicación...</Text>
+                    </View>
+                )}
+            </View>
+        </SafeAreaView>
+    );
+};
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: '#f8f8f8',
+    },
+    container: {
+        flex: 1,
+        backgroundColor: '#f8f8f8',
+    },
+    mapContainer: {
+        flex: 1,
+    },
+    map: {
+        flex: 1,
+        width: '100%',
+    },
+    infoContainer: {
+        padding: 16,
+        backgroundColor: 'white',
+        borderTopWidth: 1,
+        borderTopColor: '#e0e0e0',
+    },
+    text: {
+        color: '#333',
+        marginBottom: 8,
+        fontSize: 16,
+    },
+    buttonContainer: {
+        padding: 16,
+        backgroundColor: 'white',
+        borderTopWidth: 1,
+        borderTopColor: '#e0e0e0',
+    },
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    loadingText: {
+        fontSize: 18,
+        color: '#666',
+    },
+});
+
+export default LocationScreen; */

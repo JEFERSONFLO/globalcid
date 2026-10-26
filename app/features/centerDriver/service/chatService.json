@@ -1,0 +1,98 @@
+[
+  {
+    "id": "1",
+    "clientName": "María González",
+    "lastMessage": "¿A qué hora llegaremos?",
+    "time": "10:45 AM",
+    "unread": true,
+    "unreadCount": 50,
+    "tripInfo": {
+      "origin": "Av. Principal 123",
+      "destination": "Centro Comercial Solaris",
+      "date": "15 Jun 2023",
+      "tripTime": "10:30 AM",
+      "passengers": 2,
+      "payment": "Efectivo"
+    }
+  },
+  {
+    "id": "2",
+    "clientName": "Carlos Mendoza",
+    "lastMessage": "Gracias por el viaje!",
+    "time": "Ayer",
+    "unread": false,
+    "unreadCount": 0,
+    "tripInfo": {
+      "origin": "Calle 45 #12-30",
+      "destination": "Aeropuerto Internacional",
+      "date": "14 Jun 2023",
+      "tripTime": "7:15 AM",
+      "passengers": 1,
+      "payment": "Tarjeta"
+    }
+  },
+  {
+    "id": "3",
+    "clientName": "Ana Torres",
+    "lastMessage": "Estoy esperando en la entrada",
+    "time": "12 Jun 2023",
+    "unread": false,
+    "unreadCount": 10,
+    "tripInfo": {
+      "origin": "Carrera 68 #34-56",
+      "destination": "Clínica San Rafael",
+      "date": "12 Jun 2023",
+      "tripTime": "3:00 PM",
+      "passengers": 3,
+      "payment": "Efectivo"
+    }
+  },
+  {
+    "id": "4",
+    "clientName": "Luis Fernández",
+    "lastMessage": "¿Podemos cambiar la hora del viaje?",
+    "time": "09:20 AM",
+    "unread": true,
+    "unreadCount": 2,
+    "tripInfo": {
+      "origin": "Av. 9 de Julio 456",
+      "destination": "Hotel Los Pinos",
+      "date": "16 Jun 2023",
+      "tripTime": "11:00 AM",
+      "passengers": 1,
+      "payment": "Tarjeta"
+    }
+  },
+  {
+    "id": "5",
+    "clientName": "Sofía Ramírez",
+    "lastMessage": "Gracias por la ayuda!",
+    "time": "Hace 2 días",
+    "unread": false,
+    "unreadCount": 0,
+    "tripInfo": {
+      "origin": "Av. Libertador 200",
+      "destination": "Estación Central",
+      "date": "13 Jun 2023",
+      "tripTime": "2:45 PM",
+      "passengers": 2,
+      "payment": "Efectivo"
+    }
+  },
+  {
+    "id": "6",
+    "clientName": "Jorge López",
+    "lastMessage": "¿Cuánto falta para llegar?",
+    "time": "Hoy",
+    "unread": true,
+    "unreadCount": 5,
+    "tripInfo": {
+      "origin": "Calle 10 #45-12",
+      "destination": "Parque de la Ciudad",
+      "date": "16 Jun 2023",
+      "tripTime": "4:30 PM",
+      "passengers": 4,
+      "payment": "Tarjeta"
+    }
+  }
+]

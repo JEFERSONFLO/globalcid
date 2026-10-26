@@ -1,0 +1,678 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CV de Jeferson Flores</title>
+  <style>
+    :root {
+      --ink: #111827;
+      --muted: #4b5563;
+      --line: #111827;
+      --paper: #ffffff;
+      --canvas: #e9eef8;
+      --accent: #1d4ed8;
+      --danger: #b91c1c;
+      --shadow: 0 16px 45px rgba(15, 23, 42, 0.16);
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--canvas);
+      font-family: Georgia, "Times New Roman", serif;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    button, input { font: inherit; }
+
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px;
+      border-bottom: 1px solid #d1d5db;
+      background: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 5px 18px rgba(15, 23, 42, 0.08);
+      font-family: Arial, Helvetica, sans-serif;
+      backdrop-filter: blur(8px);
+    }
+
+    .toolbar button {
+      min-height: 38px;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      background: #fff;
+      color: #111827;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .toolbar button:hover { background: #f8fafc; }
+
+    .toolbar .primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .toolbar .danger {
+      color: var(--danger);
+    }
+
+    .toolbar-note {
+      width: 100%;
+      margin: 0;
+      color: #475569;
+      text-align: center;
+      font-size: 12px;
+    }
+
+    .workspace {
+      display: flex;
+      justify-content: center;
+      padding: 24px 12px 48px;
+    }
+
+    .page {
+      position: relative;
+      width: 210mm;
+      min-height: 297mm;
+      padding: 13mm 14mm 12mm;
+      overflow: hidden;
+      background: var(--paper);
+      box-shadow: var(--shadow);
+    }
+
+    .resume {
+      font-size: 9.35pt;
+      line-height: 1.28;
+    }
+
+    [contenteditable="true"] {
+      border-radius: 3px;
+      outline: 1px dashed transparent;
+      transition: background 0.15s ease, outline-color 0.15s ease;
+    }
+
+    body.editing [contenteditable="true"]:hover {
+      background: #eff6ff;
+      outline-color: #93c5fd;
+    }
+
+    body.editing [contenteditable="true"]:focus {
+      background: #dbeafe;
+      outline: 2px solid #60a5fa;
+    }
+
+    [contenteditable="true"]:empty::before {
+      content: attr(data-placeholder);
+      color: #9ca3af;
+    }
+
+    .header {
+      margin-bottom: 5mm;
+      text-align: center;
+    }
+
+    .name {
+      margin: 0 0 1.5mm;
+      font-size: 18pt;
+      line-height: 1;
+      letter-spacing: 0.2px;
+      text-transform: uppercase;
+    }
+
+    .headline {
+      margin: 0 0 3.1mm;
+      font-size: 10.4pt;
+      line-height: 1.2;
+    }
+
+    .contact {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 1.2mm 4.5mm;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 7.6pt;
+    }
+
+    .contact-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 1.3mm;
+      white-space: nowrap;
+    }
+
+    .contact-item .icon {
+      width: 11px;
+      text-align: center;
+      font-size: 8pt;
+    }
+
+    .section {
+      position: relative;
+      margin-top: 4.1mm;
+    }
+
+    .section:first-of-type { margin-top: 0; }
+
+    .section-heading {
+      display: flex;
+      align-items: flex-end;
+      gap: 3mm;
+      margin: 0 0 2.3mm;
+      border-bottom: 0.6pt solid var(--line);
+    }
+
+    .section-heading h2 {
+      flex: none;
+      margin: 0 0 1.15mm;
+      font-size: 11pt;
+      line-height: 1;
+      text-transform: none;
+    }
+
+    .section-heading.uppercase h2 { text-transform: uppercase; }
+
+    .profile-text {
+      margin: 0;
+      text-align: justify;
+    }
+
+    .entry {
+      position: relative;
+      margin-bottom: 3.1mm;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+
+    .entry:last-child { margin-bottom: 0; }
+
+    .entry-top {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 5mm;
+      align-items: baseline;
+    }
+
+    .entry-title {
+      margin: 0;
+      font-size: 9.8pt;
+      font-weight: 400;
+    }
+
+    .entry-date {
+      color: var(--muted);
+      font-size: 8pt;
+      font-style: italic;
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    .entry-subtitle {
+      margin: 0.65mm 0 1.3mm;
+      color: var(--muted);
+      font-size: 7.8pt;
+      font-style: italic;
+    }
+
+    .entry-description {
+      margin: 1.1mm 0 0;
+      text-align: justify;
+    }
+
+    ul {
+      margin: 1.2mm 0 0;
+      padding-left: 4.2mm;
+    }
+
+    li { margin: 0 0 0.45mm; }
+
+    .skills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1.6mm 2.6mm;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    .skills li {
+      position: relative;
+      margin: 0;
+      padding-left: 2.8mm;
+    }
+
+    .skills li::before {
+      content: "•";
+      position: absolute;
+      left: 0;
+      top: 0;
+    }
+
+    .screen-only { display: inline-flex; }
+
+    .remove-entry {
+      position: absolute;
+      top: -2px;
+      right: -31px;
+      display: none;
+      width: 24px;
+      height: 24px;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      border: 1px solid #fecaca;
+      border-radius: 999px;
+      background: #fff;
+      color: var(--danger);
+      cursor: pointer;
+      font: 700 14px/1 Arial, sans-serif;
+    }
+
+    body.editing .entry:hover > .remove-entry,
+    body.editing .skills li:hover > .remove-entry {
+      display: inline-flex;
+    }
+
+    .skills li .remove-entry {
+      top: -5px;
+      right: -18px;
+      width: 18px;
+      height: 18px;
+      font-size: 11px;
+    }
+
+    .status {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 200;
+      max-width: min(420px, calc(100vw - 36px));
+      padding: 10px 14px;
+      border-radius: 9px;
+      background: #111827;
+      color: #fff;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      font: 13px/1.35 Arial, Helvetica, sans-serif;
+    }
+
+    .status.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 860px) {
+      .workspace {
+        justify-content: flex-start;
+        overflow-x: auto;
+      }
+
+      .page {
+        flex: 0 0 210mm;
+        transform-origin: top left;
+      }
+    }
+
+    @page {
+      size: A4;
+      margin: 0;
+    }
+
+    @media print {
+      html, body {
+        width: 210mm;
+        min-height: 297mm;
+        background: #fff;
+      }
+
+      body { margin: 0; }
+
+      .toolbar,
+      .screen-only,
+      .remove-entry,
+      .status {
+        display: none !important;
+      }
+
+      .workspace { padding: 0; }
+
+      .page {
+        width: 210mm;
+        min-height: 297mm;
+        padding: 13mm 14mm 12mm;
+        box-shadow: none;
+      }
+
+      [contenteditable="true"] {
+        outline: none !important;
+        background: transparent !important;
+      }
+    }
+  </style>
+</head>
+<body class="editing">
+  <header class="toolbar screen-only" aria-label="Herramientas del CV">
+    <button class="primary" type="button" onclick="printResume()">Guardar como PDF</button>
+    <button type="button" onclick="saveResume()">Guardar cambios</button>
+    <button type="button" onclick="downloadEditableHtml()">Descargar HTML editado</button>
+    <button type="button" onclick="toggleEditing()" id="editButton">Desactivar edición</button>
+    <button type="button" onclick="addExperience()">+ Experiencia</button>
+    <button type="button" onclick="addEducation()">+ Formación</button>
+    <button type="button" onclick="addProject()">+ Proyecto</button>
+    <button type="button" onclick="addSkill()">+ Habilidad</button>
+    <button class="danger" type="button" onclick="resetResume()">Restaurar original</button>
+    <p class="toolbar-note">Haz clic sobre cualquier texto para modificarlo. Los botones y bordes de edición no aparecerán en el PDF.</p>
+  </header>
+
+  <main class="workspace">
+    <article class="page" id="resumePage">
+      <div class="resume" id="resumeContent">
+        <header class="header">
+          <h1 class="name" contenteditable="true" data-placeholder="Tu nombre">JEFERSON FLORES</h1>
+          <p class="headline" contenteditable="true" data-placeholder="Puesto profesional">Practicante de Desarrollo de Software | JavaScript, TypeScript, React, NestJS y SQL</p>
+          <div class="contact">
+            <span class="contact-item"><span class="icon">☎</span><span contenteditable="true" data-placeholder="Teléfono">986 617 217</span></span>
+            <span class="contact-item"><span class="icon">✉</span><span contenteditable="true" data-placeholder="Correo">florescuba905@gmail.com</span></span>
+            <span class="contact-item"><span class="icon">●</span><span contenteditable="true" data-placeholder="Ubicación">11631, San Clemente</span></span>
+            <span class="contact-item"><span class="icon">■</span><span contenteditable="true" data-placeholder="Fecha de nacimiento">31/07/2004</span></span>
+          </div>
+        </header>
+
+        <section class="section">
+          <div class="section-heading"><h2 contenteditable="true">Perfil</h2></div>
+          <p class="profile-text" contenteditable="true" data-placeholder="Escribe tu perfil profesional">Estudiante de Ingeniería de Software con Inteligencia Artificial, con quinto ciclo culminado y próximo a iniciar el sexto ciclo. Cuento con experiencia práctica en el desarrollo y mantenimiento de aplicaciones web, APIs REST y bases de datos SQL, utilizando JavaScript, TypeScript, React, NestJS, PostgreSQL y Prisma. Manejo Git y GitHub para el control de versiones y utilizo herramientas de inteligencia artificial como apoyo en el análisis, desarrollo, documentación y resolución de errores. Me caracterizo por ser proactivo, responsable, autodidacta y orientado a resultados.</p>
+        </section>
+
+        <section class="section" id="experienceSection">
+          <div class="section-heading"><h2 contenteditable="true">Experiencia laboral</h2></div>
+          <div class="entries" id="experienceEntries">
+            <article class="entry">
+              <button class="remove-entry screen-only" type="button" title="Eliminar experiencia" onclick="removeEntry(this)">×</button>
+              <div class="entry-top">
+                <h3 class="entry-title" contenteditable="true">Desarrollador de Software</h3>
+                <span class="entry-date" contenteditable="true">Noviembre 2023 - Diciembre 2025</span>
+              </div>
+              <p class="entry-subtitle" contenteditable="true">Next Boost Perú, Pisco</p>
+              <ul contenteditable="true">
+                <li>Desarrollo y mantenimiento de aplicaciones utilizando JavaScript, TypeScript, React y NestJS.</li>
+                <li>Creación e integración de APIs REST para autenticación, usuarios, rutas, reservas y módulos administrativos.</li>
+                <li>Diseño y mantenimiento de bases de datos relacionales utilizando PostgreSQL y Prisma.</li>
+                <li>Implementación de validaciones, manejo de sesiones, roles y permisos de usuarios.</li>
+                <li>Resolución de errores, refactorización y mejora progresiva de funcionalidades existentes.</li>
+                <li>Uso de Git y GitHub para el control de versiones y seguimiento de cambios.</li>
+              </ul>
+            </article>
+
+            <article class="entry">
+              <button class="remove-entry screen-only" type="button" title="Eliminar experiencia" onclick="removeEntry(this)">×</button>
+              <div class="entry-top">
+                <h3 class="entry-title" contenteditable="true">QA y Desarrollo Backend Junior</h3>
+                <span class="entry-date" contenteditable="true">Agosto 2022 - Agosto 2023</span>
+              </div>
+              <p class="entry-subtitle" contenteditable="true">Art Ox Development, Pisco</p>
+              <ul contenteditable="true">
+                <li>Ejecución de pruebas funcionales en aplicaciones web para detectar errores y comportamientos inesperados.</li>
+                <li>Registro, documentación y comunicación de incidencias encontradas durante las pruebas.</li>
+                <li>Verificación de funcionalidades del frontend antes de su entrega.</li>
+                <li>Participación en la creación de una base de datos para gestionar convenios, socios y revistas.</li>
+                <li>Apoyo en el desarrollo de una API para consultar y mostrar información almacenada en el sistema.</li>
+              </ul>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="educationSection">
+          <div class="section-heading"><h2 contenteditable="true">Títulos y formación</h2></div>
+          <div class="entries" id="educationEntries">
+            <article class="entry">
+              <button class="remove-entry screen-only" type="button" title="Eliminar formación" onclick="removeEntry(this)">×</button>
+              <div class="entry-top">
+                <h3 class="entry-title" contenteditable="true">Ingeniería de Software con Inteligencia Artificial</h3>
+                <span class="entry-date" contenteditable="true">Febrero 2022 - Actualidad</span>
+              </div>
+              <p class="entry-subtitle" contenteditable="true">SENATI, Pisco</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="projectSection">
+          <div class="section-heading uppercase"><h2 contenteditable="true">Proyecto destacado</h2></div>
+          <div class="entries" id="projectEntries">
+            <article class="entry">
+              <button class="remove-entry screen-only" type="button" title="Eliminar proyecto" onclick="removeEntry(this)">×</button>
+              <div class="entry-top">
+                <h3 class="entry-title" contenteditable="true">Sistema de reservas y gestión de transporte</h3>
+                <span class="entry-date" contenteditable="true">Febrero 2026 - Actualidad</span>
+              </div>
+              <p class="entry-subtitle" contenteditable="true">Pisco, Perú</p>
+              <p class="entry-description" contenteditable="true">Proyecto actualmente en desarrollo orientado a la gestión de rutas, buses, conductores, disponibilidad, reservas y usuarios. Desarrollé el frontend con React y React Native, y el backend mediante NestJS, TypeScript y APIs REST. Diseño y mantengo la base de datos con PostgreSQL y Prisma, implementando progresivamente autenticación, sesiones, roles, permisos y notificaciones con Firebase. Utilizo Git y GitHub para el control de versiones y seguimiento de cambios.</p>
+            </article>
+          </div>
+        </section>
+
+        <section class="section" id="skillsSection">
+          <div class="section-heading"><h2 contenteditable="true">Habilidades</h2></div>
+          <ul class="skills" id="skillsList">
+            <li><span contenteditable="true">Despliegue básico de aplicaciones web</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">Git</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">PostgreSQL</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">NestJS</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">Tailwind CSS</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">React Native</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">React</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">SQL</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">CSS3</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">TypeScript</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+            <li><span contenteditable="true">HTML5</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button></li>
+          </ul>
+        </section>
+      </div>
+    </article>
+  </main>
+
+  <div class="status" id="status" role="status" aria-live="polite"></div>
+
+  <template id="experienceTemplate">
+    <article class="entry">
+      <button class="remove-entry screen-only" type="button" title="Eliminar experiencia" onclick="removeEntry(this)">×</button>
+      <div class="entry-top">
+        <h3 class="entry-title" contenteditable="true">Nuevo puesto</h3>
+        <span class="entry-date" contenteditable="true">Mes/Año - Mes/Año</span>
+      </div>
+      <p class="entry-subtitle" contenteditable="true">Empresa, Ciudad</p>
+      <ul contenteditable="true"><li>Describe una responsabilidad o logro relevante.</li></ul>
+    </article>
+  </template>
+
+  <template id="educationTemplate">
+    <article class="entry">
+      <button class="remove-entry screen-only" type="button" title="Eliminar formación" onclick="removeEntry(this)">×</button>
+      <div class="entry-top">
+        <h3 class="entry-title" contenteditable="true">Nombre de la carrera o curso</h3>
+        <span class="entry-date" contenteditable="true">Año - Año</span>
+      </div>
+      <p class="entry-subtitle" contenteditable="true">Institución, Ciudad</p>
+    </article>
+  </template>
+
+  <template id="projectTemplate">
+    <article class="entry">
+      <button class="remove-entry screen-only" type="button" title="Eliminar proyecto" onclick="removeEntry(this)">×</button>
+      <div class="entry-top">
+        <h3 class="entry-title" contenteditable="true">Nombre del proyecto</h3>
+        <span class="entry-date" contenteditable="true">Año - Actualidad</span>
+      </div>
+      <p class="entry-subtitle" contenteditable="true">Tecnologías principales</p>
+      <p class="entry-description" contenteditable="true">Explica qué problema resuelve, qué desarrollaste y qué tecnologías utilizaste.</p>
+    </article>
+  </template>
+
+  <script>
+    const STORAGE_KEY = "cv-jeferson-flores-v1";
+    const originalResume = document.getElementById("resumeContent").innerHTML;
+    let editingEnabled = true;
+    let statusTimer;
+
+    function showStatus(message) {
+      const status = document.getElementById("status");
+      status.textContent = message;
+      status.classList.add("show");
+      clearTimeout(statusTimer);
+      statusTimer = setTimeout(() => status.classList.remove("show"), 2600);
+    }
+
+    function saveResume(silent = false) {
+      localStorage.setItem(STORAGE_KEY, document.getElementById("resumeContent").innerHTML);
+      if (!silent) showStatus("Cambios guardados en este navegador.");
+    }
+
+    function loadResume() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        document.getElementById("resumeContent").innerHTML = saved;
+        showStatus("Se cargaron tus cambios guardados.");
+      }
+    }
+
+    function resetResume() {
+      const accepted = confirm("¿Restaurar el CV original? Se perderán los cambios guardados en este navegador.");
+      if (!accepted) return;
+      localStorage.removeItem(STORAGE_KEY);
+      document.getElementById("resumeContent").innerHTML = originalResume;
+      applyEditingState();
+      showStatus("CV restaurado.");
+    }
+
+    function applyEditingState() {
+      document.body.classList.toggle("editing", editingEnabled);
+      document.querySelectorAll("#resumeContent [contenteditable]").forEach(element => {
+        element.setAttribute("contenteditable", editingEnabled ? "true" : "false");
+      });
+      document.getElementById("editButton").textContent = editingEnabled
+        ? "Desactivar edición"
+        : "Activar edición";
+    }
+
+    function toggleEditing() {
+      editingEnabled = !editingEnabled;
+      applyEditingState();
+      showStatus(editingEnabled ? "Edición activada." : "Edición desactivada.");
+    }
+
+    function appendTemplate(templateId, containerId) {
+      const template = document.getElementById(templateId);
+      const clone = template.content.cloneNode(true);
+      const container = document.getElementById(containerId);
+      container.appendChild(clone);
+      applyEditingState();
+      saveResume(true);
+      container.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "center" });
+      showStatus("Nuevo bloque añadido. Haz clic en su texto para editarlo.");
+    }
+
+    function addExperience() {
+      appendTemplate("experienceTemplate", "experienceEntries");
+    }
+
+    function addEducation() {
+      appendTemplate("educationTemplate", "educationEntries");
+    }
+
+    function addProject() {
+      appendTemplate("projectTemplate", "projectEntries");
+    }
+
+    function addSkill() {
+      const item = document.createElement("li");
+      item.innerHTML = '<span contenteditable="true">Nueva habilidad</span><button class="remove-entry screen-only" type="button" onclick="removeSkill(this)">×</button>';
+      document.getElementById("skillsList").appendChild(item);
+      applyEditingState();
+      saveResume(true);
+      item.querySelector("span")?.focus();
+      showStatus("Habilidad añadida.");
+    }
+
+    function removeEntry(button) {
+      if (!confirm("¿Eliminar este bloque?")) return;
+      button.closest(".entry")?.remove();
+      saveResume(true);
+      showStatus("Bloque eliminado.");
+    }
+
+    function removeSkill(button) {
+      button.closest("li")?.remove();
+      saveResume(true);
+      showStatus("Habilidad eliminada.");
+    }
+
+    function printResume() {
+      saveResume(true);
+      const previousEditingState = editingEnabled;
+      editingEnabled = false;
+      applyEditingState();
+      setTimeout(() => {
+        window.print();
+        editingEnabled = previousEditingState;
+        applyEditingState();
+      }, 100);
+    }
+
+    function downloadEditableHtml() {
+      saveResume(true);
+      const clone = document.documentElement.cloneNode(true);
+      const clonedResume = clone.querySelector("#resumeContent");
+      clonedResume.innerHTML = document.getElementById("resumeContent").innerHTML;
+      clone.querySelector("body")?.classList.add("editing");
+
+      const script = clone.querySelector("script");
+      if (script) {
+        script.textContent = script.textContent.replace(
+          /const originalResume = document\.getElementById\("resumeContent"\)\.innerHTML;/,
+          'const originalResume = document.getElementById("resumeContent").innerHTML;'
+        );
+      }
+
+      const html = "<!doctype html>\n" + clone.outerHTML;
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "CV_Jeferson_Flores_Editado.html";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      showStatus("Se descargó una copia HTML con tus cambios.");
+    }
+
+    document.getElementById("resumeContent").addEventListener("input", () => {
+      clearTimeout(window.autoSaveTimer);
+      window.autoSaveTimer = setTimeout(() => saveResume(true), 500);
+    });
+
+    window.addEventListener("beforeprint", () => saveResume(true));
+    window.addEventListener("DOMContentLoaded", () => {
+      loadResume();
+      applyEditingState();
+    });
+  </script>
+</body>
+</html>

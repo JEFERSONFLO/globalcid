@@ -1,0 +1,5 @@
+import SelectDestinationScreens from "@/features/SelectDestination/SelectDestinationScreens";
+export default function SelectDestination() {
+    return <SelectDestinationScreens />
+}
+

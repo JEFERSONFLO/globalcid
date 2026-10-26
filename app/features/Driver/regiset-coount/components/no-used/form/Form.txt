@@ -1,0 +1,167 @@
+import React, { useEffect } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+
+import { colors } from "@/theme/colors";
+import { FormData } from "../../types/data";
+
+import InformationBasic from "./steps/InformationBasic";
+import AccountdriverStep from "./steps/driver/Account-driver/screen/Account-driver.Step";
+import FacedriverStep from "./steps/driver/Face-driver.Step";
+import VehiclesdriverStep from "./steps/driver/Vehicles-driver.Step";
+
+type FormStepProps = {
+  currentStep: number;
+  formData: FormData;
+  handleInputChange: (field: keyof FormData, value: string) => void;
+  nextStep: () => void;
+  prevStep: () => void;
+
+  setShowDatePicker: (show: boolean) => void;
+  setShowColorPicker: (show: boolean) => void;
+  showDatePicker: boolean;
+  showColorPicker: boolean;
+  onStepsCount?: (count: number) => void; // 👈 nueva prop
+};
+
+export default function FormStep({
+  currentStep,
+  formData,
+  handleInputChange,
+  nextStep,
+  prevStep,
+  setShowDatePicker,
+  setShowColorPicker,
+  showDatePicker,
+  showColorPicker,
+  onStepsCount,
+}: FormStepProps) {
+  const steps = [
+    { title: "Información personal", component: <InformationBasic /> },
+    { title: "Cuenta de conductor", component: <AccountdriverStep /> },
+    { title: "Verificación facial", component: <FacedriverStep /> },
+    { title: "Detalles del vehículo", component: <VehiclesdriverStep /> },
+    { title: "Documentación del vehículo" },
+    { title: "Fotos del vehículo" },
+    { title: "Configuración de asientos" },
+    { title: "Rutas preferidas" },
+  ];
+
+  // ⚡ Enviamos el total al padre
+  useEffect(() => {
+    if (onStepsCount) {
+      onStepsCount(steps.length);
+    }
+  }, [onStepsCount]);
+
+  return (
+    <View style={styles.formSection}>
+      {/* Encabezado del paso actual */}
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>{steps[currentStep].title}</Text>
+          <View style={styles.stepIndicator}>
+            <Text style={styles.stepIndicatorText}>
+              {currentStep + 1}/{steps.length}
+            </Text>
+          </View>
+        </View>
+
+        {/* Contenido del paso actual */}
+        <View style={styles.stepContent}>{steps[currentStep].component}</View>
+      </View>
+
+      {/* Botones de navegación */}
+      <View style={styles.navigationContainer}>
+        <View style={styles.navigationButtons}>
+          <View style={styles.flexSpacer} />
+
+          {currentStep < steps.length - 1 ? (
+            <TouchableOpacity
+              style={[styles.navButton, styles.nextButton]}
+              onPress={nextStep}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.navButtonTextNext}>Siguiente</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity
+              style={[styles.navButton, styles.submitButton]}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.navButtonTextSubmit}>Registrar</Text>
+            </TouchableOpacity>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  formSection: {
+    flex: 1,
+    justifyContent: "space-between",
+  },
+  section: {
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    padding: 20,
+    marginBottom: 20,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.1,
+    shadowRadius: 4,
+    elevation: 3,
+  },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 20,
+    paddingBottom: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#000",
+  },
+  stepIndicator: {
+    backgroundColor: colors.primary + "20",
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 12,
+  },
+  stepIndicatorText: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: colors.primary,
+  },
+  stepContent: { minHeight: 300 },
+  navigationContainer: { marginBottom: 10 },
+  navigationButtons: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  flexSpacer: { flex: 1 },
+  navButton: {
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 10,
+    minWidth: 120,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  prevButton: {
+    backgroundColor: "#fff",
+    borderWidth: 1,
+    borderColor: "#e8e8e8",
+  },
+  nextButton: { backgroundColor: colors.primary },
+  submitButton: { backgroundColor: colors.primary, flex: 1 },
+  navButtonText: { fontSize: 16, fontWeight: "600", color: "#666" },
+  navButtonTextNext: { fontSize: 16, fontWeight: "600", color: "#fff" },
+  navButtonTextSubmit: { fontSize: 16, fontWeight: "600", color: "#fff" },
+});

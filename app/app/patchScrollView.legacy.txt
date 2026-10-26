@@ -1,0 +1,29 @@
+import React from 'react';
+import { FlatList, ScrollView } from 'react-native';
+
+const defaultProps = {
+    showsVerticalScrollIndicator: false,
+    bounces: false,
+    overScrollMode: 'never',
+    decelerationRate: 'fast',
+};
+
+
+function applyPatch(Component: any) {
+    const originalRender = Component.render;
+    if (!originalRender) {
+        console.warn(`No render method found for component`, Component);
+        return;
+    }
+
+    Component.render = function (...args: any[]) {
+        const element = originalRender.apply(this, args);
+        return React.cloneElement(element, {
+            ...defaultProps,
+            ...element.props,
+        });
+    };
+}
+
+applyPatch(ScrollView);
+applyPatch(FlatList);

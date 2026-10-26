@@ -1,0 +1,22 @@
+$psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
+
+# Contraseña (una sola vez)
+$env:PGPASSWORD = Read-Host "Contraseña de PostgreSQL"
+
+Get-ChildItem ".\backup\*.sql" | Sort-Object Name | ForEach-Object {
+
+    Write-Host "Importando $($_.Name)..."
+
+    & $psql `
+        -U postgres `
+        -d globalcid `
+        -f $_.FullName
+
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "✓ $($_.Name)"
+    } else {
+        Write-Host "✗ Error en $($_.Name)"
+    }
+}
+
+Remove-Item Env:PGPASSWORD

@@ -1,0 +1,55 @@
+// src/infrastructure/Sftp/sftp.service.ts
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Readable } from 'stream';
+import * as SftpClient from 'ssh2-sftp-client';
+
+@Injectable()
+export class SftpService {
+  constructor(private readonly config: ConfigService) { }
+
+  private getConnectionConfig() {
+    const host = this.config.get<string>('SFTP_HOST');
+    const port = this.config.get<number>('SFTP_PORT') ?? 22;
+    const username = this.config.get<string>('SFTP_USER');
+    const password = this.config.get<string>('SFTP_PASSWORD');
+
+    if (!host || !username || !password) {
+      throw new InternalServerErrorException(
+        'Credenciales SFTP incompletas en ENV',
+      );
+    }
+
+    return { host, port, username, password };
+  }
+
+  /**
+   * Sube un archivo de manera concurrente, usando una nueva instancia de SFTP por subida.
+   * @param stream - Stream del archivo
+   * @param remoteDir - Directorio remoto
+   * @param filename - Nombre del archivo
+   */
+  async uploadFile(stream: Readable, remoteDir: string, filename: string) {
+    const client = new SftpClient(); //  nueva instancia por subida
+    const config = this.getConnectionConfig();
+
+    try {
+      await client.connect(config);
+
+      // Crear directorio remoto si no existe (recursivo)
+      await client.mkdir(remoteDir, true);
+
+      const remotePath = `${remoteDir}/${filename}`;
+      await client.put(stream, remotePath);
+
+      return { success: true, path: remotePath };
+    } catch (error) {
+      throw new InternalServerErrorException(
+        `Error subiendo archivo por SFTP: ${error.message}`,
+      );
+    } finally {
+      // Cerrar la conexión de esta instancia
+      await client.end().catch(() => { });
+    }
+  }
+}

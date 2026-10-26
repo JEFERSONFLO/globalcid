@@ -1,0 +1,106 @@
+
+[
+    {
+      id: "1",
+      date: "Hoy",
+      trips: [
+        {
+          id: "101",
+          driver: {
+            name: "Carlos Mendoza",
+            rating: 4.9,
+            avatar: "👨🏽",
+            car: "Toyota Yaris - ABC123",
+          },
+          route: {
+            from: "Av. Javier Prado 123",
+            to: "Miraflores, Parque Kennedy",
+          },
+          time: "10:30 AM",
+          duration: "25 min",
+          price: "S/ 15.00",
+          status: "completed",
+        },
+        {
+          id: "102",
+          driver: {
+            name: "Luisa Fernández",
+            rating: 4.8,
+            avatar: "👩🏽",
+            car: "Nissan Versa - DEF456",
+          },
+          route: {
+            from: "Calle Los Pinos 456",
+            to: "Centro Comercial Jockey Plaza",
+          },
+          time: "02:15 PM",
+          duration: "18 min",
+          price: "S/ 12.50",
+          status: "completed",
+        },
+      ],
+    },
+    {
+      id: "2",
+      date: "Ayer",
+      trips: [
+        {
+          id: "201",
+          driver: {
+            name: "Miguel Torres",
+            rating: 4.7,
+            avatar: "👨🏻",
+            car: "Kia Picanto - GHI789",
+          },
+          route: {
+            from: "Av. Arequipa 789",
+            to: "Larcomar, Miraflores",
+          },
+          time: "06:45 PM",
+          duration: "32 min",
+          price: "S/ 18.00",
+          status: "completed",
+        },
+      ],
+    },
+    {
+      id: "3",
+      date: "15 Jun 2023",
+      trips: [
+        {
+          id: "301",
+          driver: {
+            name: "Ana Gutierrez",
+            rating: 4.9,
+            avatar: "👩🏾",
+            car: "Hyundai Accent - JKL012",
+          },
+          route: {
+            from: "San Isidro, Av. Conquistadores",
+            to: "Barranco, Puente de los Suspiros",
+          },
+          time: "09:20 AM",
+          duration: "28 min",
+          price: "S/ 16.50",
+          status: "completed",
+        },
+        {
+          id: "302",
+          driver: {
+            name: "Jorge Silva",
+            rating: 4.5,
+            avatar: "👨🏿",
+            car: "Suzuki Swift - MNO345",
+          },
+          route: {
+            from: "La Molina, Av. La Fontana",
+            to: "Surco, Av. Caminos del Inca",
+          },
+          time: "04:10 PM",
+          duration: "35 min",
+          price: "S/ 20.00",
+          status: "cancelled",
+        },
+      ],
+    },
+  ];

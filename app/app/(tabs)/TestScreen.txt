@@ -1,0 +1,61 @@
+// TestScreen.tsx
+import TopNotification from "@/components/TopNotification/TopNotification";
+import { useState } from "react";
+import { Button, View } from "react-native";
+
+export default function TestScreen() {
+    const [showChat, setShowChat] = useState(false);
+    const [showNormal, setShowNormal] = useState(false);
+    const [showDriver, setShowDriver] = useState(false);
+
+    return (
+        <View style={{ flex: 1, justifyContent: "center", alignItems: "center" }}>
+            {/* Botón para notificación chat */}
+            <Button title="Mostrar notificación chat" onPress={() => setShowChat(true)} />
+
+            <View style={{ height: 20 }} />
+
+            {/* Botón para notificación normal */}
+            <Button title="Mostrar notificación normal" onPress={() => setShowNormal(true)} />
+
+            <View style={{ height: 20 }} />
+
+            {/* Botón para notificación de conductor */}
+            <Button title="Mostrar notificación de conductor" onPress={() => setShowDriver(true)} />
+
+            {/* Notificación chat */}
+            {showChat && (
+                <TopNotification
+                    isChatMessage
+                    senderName="Juan"
+                    message="¿Dónde nos encontramos? ¿Dónde nos encontramos? ¿Dónde nos encontramos?"
+                    avatarUrl="https://i.pravatar.cc/100?img=3"
+                    onClose={() => setShowChat(false)}
+                    time="12:21 PM"
+                />
+            )}
+
+            {/* Notificación normal */}
+            {showNormal && (
+                <TopNotification
+                    title="Éxito"
+                    message="Tu viaje ha sido programado correctamente 🎉"
+                    onClose={() => setShowNormal(false)}
+                />
+            )}
+
+            {/* Notificación de conductor */}
+            {showDriver && (
+                <TopNotification
+                    isDriverMessage
+                    driverName="Carlos Ramírez"
+                    driverAvatar="https://i.pravatar.cc/100?img=5"
+                    car={{ brand: "Toyota", model: "Corolla", color: "Rojo", plate: "ABC-123" }}
+                    eta="4 min"
+                    message="Tu conductor ya está en camino 🚗"
+                    onClose={() => setShowDriver(false)}
+                />
+            )}
+        </View>
+    );
+}

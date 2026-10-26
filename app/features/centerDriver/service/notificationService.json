@@ -1,0 +1,40 @@
+[
+  {
+    "id": "9261762c-b112-4ef5-bbc7-981550fb555c",
+    "title": "Nueva reserva",
+    "body": "Se ha realizado una nueva reserva para el viaje 28189ad5-1843-48c4-b1e0-447a69f3a87e",
+    "type": "Trips",
+    "isRead": false,
+    "senderUser": {
+      "id": "b9d3f27a-8b4e-4784-b6a5-efe4d2008597",
+      "first_name": "Juan",
+      "last_name": "Pérez",
+      "avatar": null,
+      "account": {
+        "id": "0fb9a678-cb35-4528-9f60-23ce725c9f43",
+        "email": "juan.perez@example.com",
+        "phone": "+56912345678"
+      }
+    },
+    "createdAt": "2025-08-26T20:15:18.203Z"
+  },
+  {
+    "id": "d5778de1-55f2-4183-8d06-c69f21e65034",
+    "title": "Nueva reserva",
+    "body": "Se ha realizado una nueva reserva para el viaje 3246bebd-eef6-4775-a1d6-db6a3b4c5f14",
+    "type": "Trips",
+    "isRead": false,
+    "senderUser": {
+      "id": "b9d3f27a-8b4e-4784-b6a5-efe4d2008597",
+      "first_name": "Juan",
+      "last_name": "Pérez",
+      "avatar": null,
+      "account": {
+        "id": "0fb9a678-cb35-4528-9f60-23ce725c9f43",
+        "email": "juan.perez@example.com",
+        "phone": "+56912345678"
+      }
+    },
+    "createdAt": "2025-08-26T20:01:34.396Z"
+  }
+]

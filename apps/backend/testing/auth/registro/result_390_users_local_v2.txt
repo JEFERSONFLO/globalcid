@@ -1,0 +1,150 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: register.load.test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 390 max VUs, 40s max duration (incl. graceful stop):
+              * default: 390 looping VUs for 10s (gracefulStop: 30s)
+
+
+running (01.0s), 390/390 VUs, 0 complete and 0 interrupted iterations
+default   [  10% ] 390 VUs  01.0s/10s
+
+running (02.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [  20% ] 390 VUs  02.0s/10s
+
+running (03.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [  30% ] 390 VUs  03.0s/10s
+
+running (04.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [  40% ] 390 VUs  04.0s/10s
+
+running (05.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [  50% ] 390 VUs  05.0s/10s
+
+running (06.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [  60% ] 390 VUs  06.0s/10s
+
+running (07.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [  70% ] 390 VUs  07.0s/10s
+
+running (08.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [  80% ] 390 VUs  08.0s/10s
+
+running (09.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [  90% ] 390 VUs  09.0s/10s
+
+running (10.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default   [ 100% ] 390 VUs  10.0s/10s
+
+running (11.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (12.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (13.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (14.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (15.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (16.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (17.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (18.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (19.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (20.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (21.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (22.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (23.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (24.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (25.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (26.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (27.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (28.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (29.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (30.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (31.0s), 390/390 VUs, 133 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (32.0s), 303/390 VUs, 220 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (33.0s), 187/390 VUs, 336 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (34.0s), 071/390 VUs, 452 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1046   30.104791/s
+    checks_succeeded...: 50.00% 523 out of 1046
+    checks_failed......: 50.00% 523 out of 1046
+
+    ✗ status is 201
+      ↳  74% — ✓ 390 / ✗ 133
+    ✗ response time < 800ms
+      ↳  25% — ✓ 133 / ✗ 390
+
+    HTTP
+    http_req_duration..............: avg=23.51s min=0s     med=31.31s max=32.7s p(90)=32.24s p(95)=32.35s
+      { expected_response:true }...: avg=31.53s min=30.22s med=31.62s max=32.7s p(90)=32.29s p(95)=32.41s
+    http_req_failed................: 25.43% 133 out of 523
+    http_reqs......................: 523    15.052396/s
+
+    EXECUTION
+    iteration_duration.............: avg=24.52s min=1s     med=32.31s max=33.7s p(90)=33.24s p(95)=33.36s
+    iterations.....................: 523    15.052396/s
+    vus............................: 71     min=71         max=390
+    vus_max........................: 390    min=390        max=390
+
+    NETWORK
+    data_received..................: 144 kB 4.1 kB/s
+    data_sent......................: 119 kB 3.4 kB/s
+
+
+
+
+running (34.7s), 000/390 VUs, 523 complete and 0 interrupted iterations
+default ✓ [ 100% ] 390 VUs  10s

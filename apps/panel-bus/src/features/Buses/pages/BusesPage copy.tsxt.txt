@@ -1,0 +1,176 @@
+import {
+  Box,
+  CircularProgress,
+  Container,
+  Button as MuiButton,
+  Paper,
+  Typography,
+} from "@mui/material";
+import { useState } from "react";
+import { HeaderSection } from "../../../ui/HeaderSection";
+import { getUserTypeFromCookie, type UserType } from "../../../utils/cookies";
+import { BusesTable } from "../data/card/DataGrid";
+import { BusesFiltersPanel } from "../data/UserFiltersPanel";
+import { useBuses, useRoutes } from "../hook/useBuses";
+import { useBusesLogic } from "../hook/useBusesLogic";
+import { AddServiceModal } from "../modals/AddServiceModal";
+import { AddVehicleIndependienteModal } from "../modals/Independiente/AddVehicleIndependienteModal";
+import { AddVehicleModal } from "../modals/AddVehicleModal";
+import { ServicesModal } from "../modals/ServicesModal";
+import { ViewLayoutModal } from "../modals/ViewLayoutModal";
+
+export default function BusesPage() {
+  const [rutaFilter, setRutaFilter] = useState<string | null>(null);
+  const [serviceDialogOpen, setServiceDialogOpen] = useState(false);
+
+  const { data: buses = [], isLoading, refetch } = useBuses();
+  const { data: routeOptions } = useRoutes("RESERVED");
+  const [vehicleDialogOpen, setVehicleDialogOpen] = useState(false);
+
+  const [openIndependentModal, setOpenIndependentModal] = useState(false);
+
+  const userType: UserType | null = getUserTypeFromCookie();
+  const {
+    filteredBuses,
+    openDialog,
+    searchText,
+    viewLayoutOpen,
+    statusFilter,
+    selectedBus,
+    selectedBuses,
+    setSearchText,
+    setStatusFilter,
+    setSelectedBuses,
+    handleViewDetails,
+    handleDeleteBus,
+    handleBulkDelete,
+    handleBulkStatusChange,
+    handleExportData,
+    handleCloseDialog,
+    handleViewLayout,
+    setViewLayoutOpen,
+  } = useBusesLogic(buses);
+  const handleOpenIndependentModal = () => setOpenIndependentModal(true);
+  const handleCloseIndependentModal = () => setOpenIndependentModal(false);
+  const handleAddService = () => setServiceDialogOpen(true);
+  const handleOpenVehicleModal = () => setVehicleDialogOpen(true);
+  const handleCloseVehicleModal = () => setVehicleDialogOpen(false);
+
+  const handleSelectBuses = (newSelection: any) => {
+    setSelectedBuses(newSelection);
+  };
+
+  if (isLoading) {
+    return (
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          height: "80vh",
+        }}
+      >
+        <CircularProgress />
+      </Box>
+    );
+  }
+
+  return (
+    <Container maxWidth="xl" sx={{ py: 4 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
+        <HeaderSection
+          title="Gestión de Vehículos"
+          actions={
+            userType === "INDEPENDIENTE" ? (
+              <MuiButton
+                variant="contained"
+                onClick={handleOpenIndependentModal}
+              >
+                Registrar vehículo independiente
+              </MuiButton>
+            ) : (
+              <MuiButton variant="contained" onClick={handleOpenVehicleModal}>
+                Nuevo Vehículo
+              </MuiButton>
+            )
+          }
+        />
+
+        <BusesFiltersPanel
+          searchText={searchText}
+          setSearchText={setSearchText}
+          statusFilter={statusFilter}
+          setStatusFilter={setStatusFilter}
+          roleFilter={rutaFilter}
+          setRoleFilter={setRutaFilter}
+          handleExportData={handleExportData}
+          selectedItems={selectedBuses}
+          handleBulkDelete={handleBulkDelete}
+          handleBulkStatusChange={handleBulkStatusChange}
+          statusOptions={[
+            { label: "Activo", value: "activo" },
+            { label: "Mantenimiento", value: "mantenimiento" },
+            { label: "Inactivo", value: "inactivo" },
+          ]}
+          showViewToggle
+          showExport
+        />
+
+        <Paper elevation={3} sx={{ p: 2 }}>
+          <Box sx={{ height: 600, width: "100%" }}>
+            <BusesTable
+              buses={filteredBuses}
+              onView={handleViewDetails}
+              onDelete={handleDeleteBus}
+              selectedBuses={selectedBuses}
+              onSelectBuses={handleSelectBuses}
+              ViewLayout={handleViewLayout}
+            />
+          </Box>
+          <Box
+            sx={{
+              mt: 2,
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <Typography variant="body2">
+              Mostrando {filteredBuses.length} de {buses.length} vehículos
+            </Typography>
+          </Box>
+        </Paper>
+
+        <ServicesModal
+          open={openDialog}
+          onClose={handleCloseDialog}
+          selectedBus={selectedBus}
+          onAddService={handleAddService}
+          onRefresh={refetch}
+        />
+        <ViewLayoutModal
+          open={viewLayoutOpen}
+          onClose={() => setViewLayoutOpen(false)}
+          selectedBus={selectedBus}
+        />
+        <AddServiceModal
+          open={serviceDialogOpen}
+          onClose={() => setServiceDialogOpen(false)}
+          selectedBus={selectedBus}
+        />
+
+        <AddVehicleModal
+          open={vehicleDialogOpen}
+          onClose={handleCloseVehicleModal}
+          routes={routeOptions!}
+        />
+
+        <AddVehicleIndependienteModal
+          open={openIndependentModal}
+          onClose={handleCloseIndependentModal}
+          routes={routeOptions!}
+        />
+      </div>
+    </Container>
+  );
+}

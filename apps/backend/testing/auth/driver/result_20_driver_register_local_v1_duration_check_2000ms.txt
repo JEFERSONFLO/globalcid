@@ -1,0 +1,44 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: create-driver.test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 100 max VUs, 10m30s max duration (incl. graceful stop):
+              * default: 100 iterations shared among 100 VUs (maxDuration: 10m0s, gracefulStop: 30s)
+
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 200    308.020278/s
+    checks_succeeded...: 50.00% 100 out of 200
+    checks_failed......: 50.00% 100 out of 200
+
+    ✗ status is 201 | 200 | 400 (expected)
+      ↳  0% — ✓ 0 / ✗ 100
+    ✓ response < 3000ms
+
+    HTTP
+    http_req_duration....: avg=614.6ms  min=578.66ms med=615.29ms max=646.77ms p(90)=638.52ms p(95)=640.37ms
+    http_req_failed......: 100.00% 100 out of 100
+    http_reqs............: 100     154.010139/s
+
+    EXECUTION
+    iteration_duration...: avg=615.89ms min=580.63ms med=616.62ms max=648.79ms p(90)=639.04ms p(95)=641.43ms
+    iterations...........: 100     154.010139/s
+
+    NETWORK
+    data_received........: 39 kB   61 kB/s
+    data_sent............: 585 kB  901 kB/s
+
+
+
+
+running (00m00.6s), 000/100 VUs, 100 complete and 0 interrupted iterations
+default ✓ [ 100% ] 100 VUs  00m00.6s/10m0s  100/100 shared iters

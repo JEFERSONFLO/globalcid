@@ -1,0 +1,219 @@
+import { useUserLocation } from '@/context/LocationContext';
+import { FontAwesome6, Ionicons } from '@expo/vector-icons';
+import BottomSheet from '@gorhom/bottom-sheet';
+import { Camera, MapView, PointAnnotation } from '@maplibre/maplibre-react-native';
+import * as Location from 'expo-location';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useRef, useState } from 'react';
+import {
+    ActivityIndicator,
+    Modal,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
+} from 'react-native';
+import Header from './components/Header/Header';
+import BottomSheetViewComponent from './components/MyLocation/BottomSheetView';
+
+export default function SelectDestinationScreens() {
+    const { latitude, longitude, driver } = useLocalSearchParams();
+    const lat = parseFloat(latitude as string);
+    const lng = parseFloat(longitude as string);
+
+    const bottomSheetRef = useRef<BottomSheet>(null);
+    const { pickup, coords } = useUserLocation();
+    const snapPoints = ['5%', '60%', '33%'];
+    const [destination, setDestination] = useState<{ latitude: number; longitude: number } | null>(null);
+    const [streetName, setStreetName] = useState<string | null>(null);
+    const [isWaitingForDriver, setIsWaitingForDriver] = useState(false);
+
+    const isReady =
+        coords &&
+        typeof coords.latitude === 'number' &&
+        typeof coords.longitude === 'number';
+
+    const handleGetStreetName = async (coord: { latitude: number; longitude: number }) => {
+        try {
+            const address = await Location.reverseGeocodeAsync(coord);
+            if (address.length > 0) {
+                const name = address[0].street || address[0].name || 'Dirección no disponible';
+                setStreetName(name);
+            } else {
+                setStreetName('Dirección no disponible');
+            }
+        } catch (error) {
+            console.error('Error al obtener la dirección:', error);
+            setStreetName('Error obteniendo dirección');
+        }
+    };
+
+    const handleConfirmRide = () => {
+        router.push({
+            pathname: '/Seat',
+            params: {
+                pickup,
+                pickupLat: coords?.latitude.toString(),
+                pickupLng: coords?.longitude.toString(),
+                destinationLat: destination?.latitude.toString() || '',
+                destinationLng: destination?.longitude.toString() || '',
+                destinationStreet: streetName || '',
+                driver,
+            },
+        });
+    };
+
+    return (
+        <>
+            <Header />
+            <View style={styles.mapContainer}>
+                {!isReady ? (
+                    <View style={[styles.map, styles.loadingContainer]}>
+                        <ActivityIndicator size="large" color="#999" />
+                        <Ionicons name="location" size={32} color="#999" />
+                    </View>
+                ) : (
+                    <MapView
+                        style={styles.map}
+                        mapStyle={`https://api.maptiler.com/maps/streets-v2/style.json?key=0GC91cTXdkGthKlKj0m6`}
+                        onPress={async (e) => {
+                            // Check if geometry is Point and has coordinates
+                            if (e.geometry.type === 'Point' && Array.isArray((e.geometry as any).coordinates)) {
+                                const [lng, lat] = (e.geometry as any).coordinates;
+                                const newCoord = {
+                                    latitude: lat,
+                                    longitude: lng,
+                                };
+                                setDestination(newCoord);
+                                await handleGetStreetName(newCoord); // obtiene dirección del punto tocado
+                            }
+                        }}
+                    >
+                        <Camera
+                            zoomLevel={15}
+                            centerCoordinate={[coords.longitude, coords.latitude]}
+                        />
+
+                        {/* Marker usuario */}
+                        <PointAnnotation
+                            id="pickup"
+                            coordinate={[coords.longitude, coords.latitude]}
+                            key={`pickup-${coords.longitude}-${coords.latitude}`}
+                        >
+                            <View collapsable={false}>
+                                <FontAwesome6 name="location-dot" size={28} color="#007bff" />
+                            </View>
+                        </PointAnnotation>
+
+                        {/* Marker destino */}
+                        {destination && (
+                            <PointAnnotation
+                                id="destination"
+                                coordinate={[destination.longitude, destination.latitude]}
+                                key={`destination-${destination.longitude}-${destination.latitude}`}
+                            >
+                                <View collapsable={false}>
+                                    <FontAwesome6 name="map-pin" size={28} color="#ff5733" />
+                                </View>
+                            </PointAnnotation>
+                        )}
+                    </MapView>
+                )}
+            </View>
+
+            {!isWaitingForDriver && (
+                <BottomSheetViewComponent
+                    bottomSheetRef={bottomSheetRef}
+                    snapPoints={snapPoints}
+                    pickup={pickup}
+                    destination={destination}
+                    streetName={streetName}
+                    latitude={lat}
+                    longitude={lng}
+                    onConfirmRide={handleConfirmRide}
+                    isWaitingForDriver={isWaitingForDriver}
+                />
+            )}
+
+            <Modal
+                transparent={true}
+                animationType="fade"
+                visible={isWaitingForDriver}
+                onRequestClose={() => setIsWaitingForDriver(false)}
+            >
+                <View style={styles.modalContainer}>
+                    <View style={styles.modalContent}>
+                        <ActivityIndicator size="large" color="#000" />
+                        <Text style={styles.modalText}>Esperando respuesta del conductor</Text>
+                        <Text style={styles.modalSubText}>Por favor espera mientras buscamos un conductor disponible</Text>
+
+                        <TouchableOpacity
+                            style={styles.cancelButton}
+                            onPress={() => setIsWaitingForDriver(false)}
+                        >
+                            <Text style={styles.cancelButtonText}>Cancelar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </Modal>
+        </>
+    );
+}
+
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: '#f8f8f8',
+    },
+    mapContainer: {
+        flex: 1,
+        marginBottom: 30
+    },
+    map: {
+        ...StyleSheet.absoluteFillObject,
+    },
+    loadingContainer: {
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: '#e0e0e0',
+    },
+    modalContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: 'rgba(0, 0, 0, 0.5)',
+        padding: 20,
+
+    },
+    modalContent: {
+        backgroundColor: 'white',
+        borderRadius: 20,
+        padding: 25,
+        alignItems: 'center',
+        width: '90%',
+    },
+    modalText: {
+        fontSize: 18,
+        fontWeight: 'bold',
+        marginTop: 20,
+        marginBottom: 5,
+        textAlign: 'center',
+    },
+    modalSubText: {
+        fontSize: 14,
+        color: '#666',
+        textAlign: 'center',
+        marginBottom: 20,
+    },
+    cancelButton: {
+        marginTop: 15,
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+    },
+    cancelButtonText: {
+        color: 'red',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+});

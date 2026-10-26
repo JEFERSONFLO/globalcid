@@ -1,0 +1,172 @@
+// components/ColorPickerModal.tsx
+import React from 'react';
+import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { runOnJS } from 'react-native-reanimated';
+import ColorPicker, {
+    HueSlider,
+    Panel1,
+    PreviewText,
+    Swatches
+} from 'reanimated-color-picker';
+
+type Props = {
+    visible: boolean;
+    value: string;
+    onClose: () => void;
+    onSelectColor: (hex: string) => void;
+};
+
+export default function ColorPickerModal({ visible, value, onClose, onSelectColor }: Props) {
+    const handleComplete = ({ hex }: any) => {
+        'worklet';
+        runOnJS(onSelectColor)(hex);
+    };
+
+    return (
+        <Modal visible={visible} animationType="fade" transparent={true}>
+            <View style={styles.modalBackdrop}>
+                <View style={styles.modalContainer}>
+                    <Text style={styles.modalTitle}>Selecciona un color</Text>
+
+                    <ColorPicker
+                        value={value || '#c41a1a'}
+                        onComplete={handleComplete}
+                        style={styles.colorPicker}
+                    >
+                        <Panel1 style={styles.panel} />
+
+                        <View style={styles.sliderContainer}>
+                            <HueSlider
+                                style={styles.hueSlider}
+                                thumbShape="circle"
+                            />
+                        </View>
+
+                        <Swatches
+                            style={styles.swatches}
+                            swatchStyle={styles.swatch}
+                        />
+
+                        <PreviewText style={styles.previewText} />
+                    </ColorPicker>
+
+                    <View style={styles.buttonContainer}>
+                        <TouchableOpacity
+                            style={styles.cancelButton}
+                            onPress={onClose}
+                        >
+                            <Text style={styles.cancelButtonText}>Cancelar</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={styles.confirmButton}
+                            onPress={onClose}
+                        >
+                            <Text style={styles.confirmButtonText}>Confirmar</Text>
+                        </TouchableOpacity>
+                    </View>
+                </View>
+            </View>
+        </Modal>
+    );
+}
+
+const styles = StyleSheet.create({
+    modalBackdrop: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    modalContainer: {
+        width: '90%',
+        backgroundColor: 'white',
+        borderRadius: 20,
+        padding: 25,
+        shadowColor: '#000',
+        shadowOffset: {
+            width: 0,
+            height: 2,
+        },
+        shadowOpacity: 0.25,
+        shadowRadius: 4,
+        elevation: 5,
+    },
+    modalTitle: {
+        fontSize: 20,
+        fontWeight: '600',
+        marginBottom: 20,
+        color: '#333',
+        textAlign: 'center',
+    },
+    colorPicker: {
+        width: '100%',
+    },
+    panel: {
+        borderRadius: 16,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 3,
+        marginBottom: 25,
+        height: 200,
+    },
+    sliderContainer: {
+        marginVertical: 15,
+    },
+    hueSlider: {
+        height: 25,
+        borderRadius: 15,
+        backgroundColor: '#f5f5f5',
+    },
+    swatches: {
+        marginTop: 15,
+        borderTopWidth: 1,
+        borderTopColor: '#eee',
+        paddingTop: 15,
+    },
+    swatch: {
+        borderRadius: 8,
+        height: 30,
+        width: 30,
+        marginRight: 10,
+        marginBottom: 10,
+    },
+    previewText: {
+        fontSize: 16,
+        color: '#666',
+        marginTop: 10,
+        textAlign: 'center',
+    },
+    buttonContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginTop: 25,
+    },
+    cancelButton: {
+        backgroundColor: '#f5f5f5',
+        paddingVertical: 12,
+        paddingHorizontal: 25,
+        borderRadius: 12,
+        flex: 1,
+        marginRight: 10,
+    },
+    cancelButtonText: {
+        color: '#666',
+        fontWeight: '600',
+        textAlign: 'center',
+    },
+    confirmButton: {
+        backgroundColor: '#4a7dff',
+        paddingVertical: 12,
+        paddingHorizontal: 25,
+        borderRadius: 12,
+        flex: 1,
+        marginLeft: 10,
+    },
+    confirmButtonText: {
+        color: 'white',
+        fontWeight: '600',
+        textAlign: 'center',
+    },
+});

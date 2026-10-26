@@ -1,0 +1,105 @@
+/* import { DirectionsCar as CarIcon } from "@mui/icons-material";
+import { Box, Button, Collapse, Typography } from "@mui/material";
+import { RejectDialog } from "../../../../ui/Diaglos/RejectDialog";
+import { useRejectDialog } from "../hook/useRejectDialog";
+import { VehicleCard } from "./card/VechicleCard";
+
+import React from "react";
+import { useValidPhoto } from "../hook/useDriver";
+import type { Driver } from "../types/driver.type";
+import type { SectionDriverState } from "../types/sections.types";
+import { formatDate, getStatusColor } from "../utils/driverUtils";
+
+interface Props {
+  driver: Driver;
+  expanded: SectionDriverState; // objeto de secciones
+  toggleSection: (section: "vehicles") => void;
+  handleImageClick: (imgSrc: string) => void;
+  formatDate: (dateString: string) => string;
+}
+
+export const DriverVehiclesSection = ({
+  driver,
+  expanded,
+  toggleSection,
+  handleImageClick,
+}: Props) => {
+  const photoReject = useRejectDialog<string>();
+  const validPhotoMutation = useValidPhoto();
+
+  const [localVehicles, setLocalVehicles] = React.useState(driver.vehicles);
+
+  React.useEffect(() => {
+    setLocalVehicles(driver.vehicles);
+  }, [driver]);
+
+  const handleApproveVehiclePhoto = (photoId: string) => {
+    validPhotoMutation.mutate(
+      { id: photoId, reason: "", status: "Approved" },
+      {
+        onSuccess: () => {
+          setLocalVehicles(prev =>
+            prev.map(f => (f.id === photoId ? { ...f, status: "Approved" } : f))
+          );
+        },
+      }
+    );
+  };
+
+  const handleRejectVehiclePhoto = (photoId: string, reason: string) => {
+    validPhotoMutation.mutate(
+      { id: photoId, reason, status: "Rejected" },
+      {
+        onSuccess: () => {
+          setLocalVehicles(prev =>
+            prev.map(f => (f.id === photoId ? { ...f, status: "Rejected" } : f))
+          );
+          photoReject.closeDialog();
+        },
+      }
+    );
+  };
+
+  return (
+    <Box>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 2 }}>
+        <Typography variant="subtitle1" fontWeight="bold">
+          Vehículos ({localVehicles.length})
+        </Typography>
+        <Button
+          variant="outlined"
+          startIcon={<CarIcon />}
+          onClick={() => toggleSection("vehicles")}
+          size="small"
+        >
+          {expanded.vehicles ? "Ocultar vehículos" : "Ver vehículos"}
+        </Button>
+      </Box>
+
+      <Collapse in={expanded.vehicles}>
+        <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+          {localVehicles.map(vehicle => (
+            <VehicleCard
+              key={vehicle.id}
+              vehicle={vehicle}
+              onImageClick={handleImageClick}
+              onApprovePhoto={handleApproveVehiclePhoto}
+              onRejectPhoto={photoReject.openDialog}
+              formatDate={formatDate}
+              getStatusColor={getStatusColor}
+            />
+          ))}
+        </Box>
+      </Collapse>
+
+      <RejectDialog
+        open={photoReject.dialog.open}
+        onClose={photoReject.closeDialog}
+        onConfirm={handleRejectVehiclePhoto}
+        itemId={photoReject.dialog.id}
+        itemType={`Foto ${photoReject.dialog.type}`}
+      />
+    </Box>
+  );
+};
+ */

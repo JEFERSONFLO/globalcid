@@ -1,0 +1,123 @@
+
+/* const DriverDetail = (item: Driver) => {
+  const showAlert = Math.random() < 0.5;
+
+  if (showAlert) {
+    Alert.alert(
+      "Fuera de cobertura",
+      "Actualmente no te encuentras dentro del área de cobertura para este conductor."
+    );
+  } else {
+    setShowAlert(true)
+    router.push({
+      pathname: "/(tabs)/CarDetails",
+      params: { id: item.ownerId, route: routerId, origin: routerOrigin, destination: routerDestination },
+    });
+  }
+}; */
+
+/*  const renderDriverItem = ({ item }: { item: Driver }) => (
+     <TouchableOpacity
+       style={styles.driverCard}
+       onPress={() => DriverDetail(item)}
+     >
+       <View style={styles.driverHeader}>
+         <Text style={styles.driverName}>
+           {item.owner.user.first_name}
+           {item.owner.user.last_name}
+         </Text>
+         <View
+           style={[
+             styles.statusIndicator,
+             item.status === "Available" && styles.statusOnline,
+             item.status === "Unavailable" && styles.statusOffline,
+           ]}
+         >
+           <Text style={styles.statusText}>
+             {item.status === "Available"
+               ? "Disponible"
+               : item.status === "Unavailable"
+                 ? "En viaje"
+                 : "Offline"}
+           </Text>
+         </View>
+       </View>
+ 
+       <View style={styles.vehicleInfo}>
+         <Ionicons name="car-sport" size={20} color="#666" />
+         <Text style={styles.vehicleText}>
+           {item.brand ?? "Marca desconocido"}{" "}
+           {item.model ?? "Modelo desconocido"}
+         </Text>
+         <Text style={styles.vehiclePlate}>{item.plate ?? "---"}</Text>
+       </View>
+ 
+       <View style={styles.driverDetails}>
+         <View style={styles.detailItem}>
+           <Ionicons name="calendar" size={16} color="#666" />
+           <Text style={styles.detailText}>
+             SOAT: {item.soatValidUntil ?? "Sin registrar"}
+           </Text>
+         </View>
+ 
+         <View style={styles.detailItem}>
+           <Ionicons name="document" size={16} color="#666" />
+           <Text style={styles.detailText}>
+             Licencia: {item.licenseNumber ?? "Sin licencia"}
+           </Text>
+         </View>
+ 
+         <View style={styles.detailItem}>
+           <Ionicons name="people" size={16} color="#666" />
+           <Text style={styles.detailText}>
+             Asientos: {item.totalAvailableSeats ?? 0}/{item?.seats ?? 0}
+           </Text>
+         </View>
+ 
+         <View style={styles.detailItem}>
+           <Ionicons name="star" size={16} color="#FFD700" />
+           <Text style={styles.detailText}>
+             {item.owner.driverScore.currentScore ?? 0}
+           </Text>
+         </View>
+       </View>
+ 
+       <View style={styles.lastConnection}>
+         <Text style={styles.connectionText}>
+           Última conexión:{" "}
+           {item.lastConnection
+             ? new Date(item.lastConnection).toLocaleString()
+             : "Sin conexión"}
+         </Text>
+       </View>
+     </TouchableOpacity>
+   );
+  */
+
+{/* <CustomAlert
+        visible={showAlert}
+        title="Aviso!"
+        message={`Se va a cobrar 1 asiento equivalente a 5 créditos de tu saldo. 
+Si deseas escoger más asientos, se realizará el cobro de los créditos adicionales correspondientes.`}
+        buttons={[
+          {
+            text: "Entendido",
+            mode: "success",
+            onPress: () => {
+              setShowAlert(false);
+              if (selectedDriver) {
+                router.push({
+                  pathname: "/(tabs)/CarDetails",
+                  params: {
+                    id: selectedDriver.ownerId,
+                    route: routerId,
+                    origin: routerOrigin,
+                    destination: routerDestination,
+                  },
+                });
+              }
+            },
+          },
+        ]}
+        onClose={() => setShowAlert(false)}
+      /> */}

@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Chat UI Test</title>
+    <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial;
+            background: #f0f2f5;
+            margin: 0;
+        }
+
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .left {
+            width: 300px;
+            padding: 10px;
+            background: #fff;
+            border-right: 1px solid #ccc;
+        }
+
+        .right {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .chat-box {
+            flex: 1;
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .msg-row {
+            display: flex;
+            align-items: flex-end;
+            margin: 5px 0;
+        }
+
+        .msg {
+            max-width: 60%;
+            padding: 8px;
+            border-radius: 10px;
+            position: relative;
+        }
+
+        .me {
+            background: #d1f5d3;
+            margin-left: auto;
+        }
+
+        .other {
+            background: #fff;
+            border: 1px solid #ddd;
+        }
+
+        .avatar {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            margin: 0 5px;
+            background: #ccc;
+        }
+
+        .meta {
+            font-size: 10px;
+            color: #555;
+            margin-top: 3px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 5px;
+        }
+
+        .input-box {
+            display: flex;
+            padding: 10px;
+            background: #fff;
+            border-top: 1px solid #ccc;
+        }
+
+        input {
+            padding: 5px;
+            margin: 2px;
+        }
+
+        button {
+            margin: 2px;
+        }
+
+        #logs {
+            height: 150px;
+            overflow: auto;
+            background: #000;
+            color: #0f0;
+            font-size: 11px;
+            padding: 5px;
+        }
+
+        .typing {
+            font-style: italic;
+            font-size: 12px;
+            color: gray;
+            padding-left: 10px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="left">
+            <h3>⚙️ Config</h3>
+
+            <input id="token" placeholder="Token" style="width:100%">
+            <button onclick="connect()">Conectar</button>
+
+            <hr>
+
+            <input id="chatId" placeholder="Chat ID">
+            <input id="messageId" placeholder="Message ID">
+
+            <button onclick="getChats()">Chats</button>
+            <button onclick="joinRoom()">Join</button>
+            <button onclick="leaveRoom()">Leave</button>
+
+            <button onclick="markDelivered()">Delivered</button>
+            <button onclick="markRead()">Read</button>
+
+            <hr>
+
+            <div id="logs"></div>
+        </div>
+
+        <div class="right">
+            <div id="chat" class="chat-box"></div>
+            <div id="typing" class="typing"></div>
+
+            <div class="input-box">
+                <input id="message" placeholder="Escribe..." style="flex:1" oninput="sendTyping()">
+                <button onclick="sendMessage()">Enviar</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        let socket;
+        let myUserId = null;
+        const messagesMap = {}; // messageId -> DOM
+
+        function log(data) {
+            const logs = document.getElementById('logs');
+            logs.innerHTML += JSON.stringify(data) + "<br>";
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function formatTime(dateStr) {
+            const d = new Date(dateStr);
+            return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function autoScroll() {
+            const chat = document.getElementById('chat');
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function createAvatar(userId) {
+            const div = document.createElement('div');
+            div.className = 'avatar';
+            div.innerText = userId ? userId[0]?.toUpperCase() : '?';
+            return div;
+        }
+
+        function addMessage(data, type = 'other') {
+            const chat = document.getElementById('chat');
+
+            const row = document.createElement('div');
+            row.className = 'msg-row';
+
+            const msg = document.createElement('div');
+            msg.className = 'msg ' + type;
+
+            msg.innerHTML = `
+    <div>${data.message}</div>
+    <div class="meta">
+      <span>${formatTime(data.at)}</span>
+      ${type === 'me' ? '<span class="status">✓</span>' : ''}
+    </div>
+  `;
+
+            if (type === 'other') {
+                row.appendChild(createAvatar(data.from));
+                row.appendChild(msg);
+            } else {
+                row.appendChild(msg);
+            }
+
+            chat.appendChild(row);
+
+            if (data.id) {
+                messagesMap[data.id] = msg;
+            }
+
+            autoScroll();
+        }
+
+        // ===============================
+        // 🔌 CONNECT
+        // ===============================
+        function connect() {
+            const token = document.getElementById('token').value;
+
+            socket = io('http://localhost:3000/chat', {
+                auth: { token }
+            });
+
+            socket.on('chat:connected', data => {
+                myUserId = data.userId;
+                log(data);
+            });
+
+            socket.on('chat:receive_message', data => {
+                addMessage(data, 'other');
+                log(data);
+            });
+
+            socket.on('chat:message_status', data => {
+                const msg = messagesMap[data.messageId];
+                if (!msg) return;
+
+                const statusEl = msg.querySelector('.status');
+                if (!statusEl) return;
+
+                if (data.status === 'delivered') {
+                    statusEl.innerText = '✓✓';
+                }
+
+                if (data.status === 'read') {
+                    statusEl.innerText = '✓✓';
+                    statusEl.style.color = 'blue';
+                }
+
+                log(data);
+            });
+
+            socket.on('chat:typing', data => {
+                const typing = document.getElementById('typing');
+                typing.innerText = `Usuario ${data.userId} escribiendo...`;
+
+                setTimeout(() => typing.innerText = '', 1500);
+            });
+
+            socket.on('chat:updated', data => log(data));
+            socket.on('chat:conversations', data => log(data));
+            socket.on('userStatusChange', data => log(data));
+        }
+
+        // ===============================
+        // 📩 SEND MESSAGE
+        // ===============================
+        function sendMessage() {
+            const chatId = document.getElementById('chatId').value;
+            const message = document.getElementById('message').value;
+
+            const tempId = 'temp_' + Date.now();
+
+            addMessage({
+                id: tempId,
+                message,
+                at: new Date().toISOString()
+            }, 'me');
+
+            messagesMap[tempId] = document.querySelectorAll('.msg.me');
+            socket.emit('chat:send_message', { chatId, message });
+
+            document.getElementById('message').value = '';
+        }
+
+        // ===============================
+        // OTROS EVENTOS
+        // ===============================
+        function getChats() {
+            socket.emit('chat:get_conversations');
+        }
+
+        function joinRoom() {
+            const chatId = document.getElementById('chatId').value;
+            socket.emit('chat:join_room', { chatId });
+        }
+
+        function leaveRoom() {
+            const chatId = document.getElementById('chatId').value;
+            socket.emit('chat:leave_room', { chatId });
+        }
+
+        function sendTyping() {
+            const chatId = document.getElementById('chatId').value;
+            socket.emit('chat:typing', { chatId });
+        }
+
+        function markDelivered() {
+            const messageId = document.getElementById('messageId').value;
+            socket.emit('chat:delivered', { messageId });
+        }
+
+        function markRead() {
+            const chatId = document.getElementById('chatId').value;
+            socket.emit('chat:read', { chatId });
+        }
+    </script>
+
+</body>
+
+</html>

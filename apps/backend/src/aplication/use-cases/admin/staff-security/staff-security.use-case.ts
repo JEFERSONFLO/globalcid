@@ -1,0 +1,5 @@
+import { Injectable } from '@nestjs/common';
+import { StaffAuditQueryDto, StaffSecurityQueryDto } from 'src/aplication/dtos/admin/staff-security/staff-security.dto';
+import { PrismaStaffSecurityRepository } from 'src/infrastructure/persistence/prisma/admin/staff-security/prisma-staff-security.repository';
+export interface StaffRequestContext { ipAddress?: string; userAgent?: string; }
+@Injectable() export class StaffSecurityUseCase { constructor(private readonly repository: PrismaStaffSecurityRepository) {} listSessions(q: StaffSecurityQueryDto) { return this.repository.listSessions(q); } revokeSession(a: string, sessionId: string, currentSessionId: string, context: StaffRequestContext) { return this.repository.revokeSession(a, sessionId, currentSessionId, context); } revokeAccountSessions(a: string, id: string, currentSessionId: string, context: StaffRequestContext) { return this.repository.revokeAccountSessions(a, id, currentSessionId, context); } listAuditLogs(q: StaffAuditQueryDto) { return this.repository.listAuditLogs(q); } }

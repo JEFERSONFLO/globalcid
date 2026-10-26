@@ -1,0 +1,480 @@
+import { Ionicons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import {
+    ActivityIndicator,
+    Dimensions,
+    Modal,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
+} from 'react-native';
+
+import CustomAlert from '@/components/CustomAlert';
+import Header from '@/components/Header';
+import { useRegisterDriver } from '../hooks/useRegisterDriver';
+import { FormDataAPi } from '../types/data';
+import { DocumentType } from '../types/Document.type';
+import { SeatInfo } from '../types/SeatInfo.type';
+import { VehicleType } from '../types/Vehicletype.type';
+
+const { width } = Dimensions.get('window');
+const SEAT_SIZE = width * 0.12;
+const SEAT_MARGIN = width * 0.02;
+
+export default function VehicleSeatConfigurationScreen() {
+    const {
+        typeDocument,
+        documentNumber,
+        brand,
+        plate,
+        soatValidUntil,
+        seats,
+        licenseNumber,
+        type,
+        floors,
+        model, color
+    } = useLocalSearchParams<{
+        type: VehicleType;
+        seats: string;
+        floors: string;
+        [key: string]: string;
+        typeDocument: DocumentType;
+    }>();
+
+    const [showLoadingModal, setShowLoadingModal] = useState(false);
+    const [showSuccessAlert, setShowSuccessAlert] = useState(false);
+
+
+    const [driverId, setDriverId] = useState<string | null>(null);
+
+    const [availableSeats, setAvailableSeats] = useState<string[]>([]);
+    const [vehicleType, setVehicleType] = useState<VehicleType>(VehicleType.AUTO);
+    const [floor, setFloor] = useState<1 | 2>(1);
+    const [seatMap, setSeatMap] = useState<Record<number, string[]>>({});
+    const { handleRegister, loading } = useRegisterDriver()
+    // Función para generar alias dinámico de asientos
+    const generateSeatAliases = (numSeats: number, floors: number): Record<number, string[]> => {
+        const seatLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
+        const seatsPerFloor = Math.ceil(numSeats / floors);
+        const map: Record<number, string[]> = {};
+
+        for (let f = 1; f <= floors; f++) {
+            const floorSeats: string[] = [];
+            for (let i = 0; i < seatsPerFloor; i++) {
+                const row = Math.floor(i / seatLetters.length) + 1;
+                const col = i % seatLetters.length;
+                floorSeats.push(`${row}${seatLetters[col]}`);
+            }
+            map[f] = floorSeats;
+        }
+        return map;
+    };
+
+    // Inicializar tipo de vehículo, piso y asientos desde parámetros
+    useEffect(() => {
+        const normalizedType = type?.toLowerCase();
+        const numFloors = parseInt(floors || '1', 10);
+        const numSeats = parseInt(seats || '4', 10);
+
+        if (normalizedType.includes('bus')) setVehicleType(VehicleType.BUS);
+        else if (normalizedType.includes('van')) setVehicleType(VehicleType.VAN);
+        else setVehicleType(VehicleType.AUTO);
+
+        setFloor(1);
+        setSeatMap(generateSeatAliases(numSeats, numFloors > 1 ? 2 : 1));
+    }, [type, seats, floors]);
+
+    const toggleSeat = (seat: string) => {
+        setAvailableSeats(prev =>
+            prev.includes(seat)
+                ? prev.filter(s => s !== seat)
+                : [...prev, seat]
+        );
+    };
+
+    const selectAllSeats = () => {
+        const allSeats = Object.values(seatMap).flat();
+        setAvailableSeats(allSeats);
+    };
+
+    const clearAllSeats = () => setAvailableSeats([]);
+
+
+
+
+    const sendRegisterDriver = async () => {
+        const allSeats = Object.values(seatMap).flat();
+
+        const seatsInfo: SeatInfo[] = availableSeats.map(seat => ({
+            seatIndex: allSeats.indexOf(seat) + 1,
+            position: seat
+        }));
+
+        const data: FormDataAPi = {
+            typeDocument,
+            documentNumber,
+            brand,
+            plate,
+            soatValidUntil,
+            seats: parseInt(seats as string, 10),
+            licenseNumber,
+            type,
+            model,
+            floors: parseInt(floors as string, 10),
+            seatsInfo,
+            color
+        };
+
+        try {
+            setShowLoadingModal(true);
+            const responseRegister = await handleRegister(data);
+            const driverId = responseRegister?.driverId;
+            setDriverId(driverId);
+            setShowLoadingModal(false);
+            setShowSuccessAlert(true);
+        } catch (error) {
+            setShowLoadingModal(false);
+            console.error('Error al registrar:', error);
+            // Puedes mostrar otro CustomAlert con modo "danger" si quieres
+        }
+    };
+
+
+    const renderSeat = (seat: string) => {
+        const isAvailable = availableSeats.includes(seat);
+        return (
+            <TouchableOpacity
+                key={seat}
+                style={[styles.seat, isAvailable && styles.seatAvailable]}
+                onPress={() => toggleSeat(seat)}
+            >
+                <Ionicons
+                    name={isAvailable ? 'checkmark-circle' : 'close-circle'}
+                    size={SEAT_SIZE * 0.5}
+                    color={isAvailable ? '#000' : '#ccc'}
+                />
+                <Text style={[styles.seatText, isAvailable && styles.seatTextAvailable]}>
+                    {seat}
+                </Text>
+            </TouchableOpacity>
+        );
+    };
+
+    const renderFloorSelector = () => {
+        if (Object.keys(seatMap).length < 2) return null;
+
+        return (
+            <View style={styles.floorSelector}>
+                {[1, 2].map(f => (
+                    <TouchableOpacity
+                        key={f}
+                        style={[styles.floorButton, floor === f && styles.floorButtonActive]}
+                        onPress={() => setFloor(f as 1 | 2)}
+                    >
+                        <Text style={[
+                            styles.floorButtonText,
+                            floor === f && styles.floorButtonTextActive
+                        ]}>
+                            Piso {f}
+                        </Text>
+                    </TouchableOpacity>
+                ))}
+            </View>
+        );
+    };
+
+    return (
+        <ScrollView style={styles.wrapper} contentContainerStyle={styles.container}>
+            <Header
+                title="Configuración de Asientos"
+                onBackPress={() => router.back()}
+            />
+            <View style={styles.vehicleTypeContainer}>
+                <Text style={styles.vehicleTypeText}>
+                    Vehículo: {type}
+                </Text>
+            </View>
+            <View style={styles.quickControls}>
+                <TouchableOpacity style={styles.quickControlButton} onPress={selectAllSeats}>
+                    <Text style={styles.quickControlText}>Seleccionar Todos</Text>
+                </TouchableOpacity>
+                <TouchableOpacity style={styles.quickControlButton} onPress={clearAllSeats}>
+                    <Text style={styles.quickControlText}>Limpiar Todos</Text>
+                </TouchableOpacity>
+            </View>
+
+            {renderFloorSelector()}
+
+            <View style={styles.seatMap}>
+                <View style={styles.driverSeat}>
+                    <Ionicons name="person" size={SEAT_SIZE * 0.8} color="#000" />
+                    <Text style={styles.driverText}>Conductor</Text>
+                </View>
+
+                <View style={styles.seatsContainer}>
+                    {seatMap[floor]?.map(renderSeat)}
+                </View>
+            </View>
+
+            <View style={styles.summary}>
+                <Text style={styles.summaryText}>
+                    {availableSeats.length} asiento{availableSeats.length !== 1 ? 's' : ''} disponible{availableSeats.length !== 1 ? 's' : ''}
+                </Text>
+                <Text style={styles.summarySeats}>
+                    {availableSeats.slice(0, 5).join(', ')}
+                    {availableSeats.length > 5 ? ` y ${availableSeats.length - 5} más...` : ''}
+                </Text>
+            </View>
+
+            <TouchableOpacity
+                style={styles.confirmButton}
+                onPress={sendRegisterDriver}
+            >
+                <Text style={styles.confirmButtonText}>Guardar Configuración</Text>
+            </TouchableOpacity>
+            <CustomAlert
+                visible={showSuccessAlert}
+                title="¡Registro exitoso!"
+                message="Su solicitud ha sido registrada correctamente y se encuentra en proceso de revisión por parte de un administrador. Mientras tanto, por favor seleccione sus rutas disponibles como conductor para completar su perfil."
+                buttons={[
+                    {
+                        text: 'Siguiente',
+                        mode: 'success',
+                        onPress: () => {
+                            setShowSuccessAlert(false),
+                                router.push({
+                                    pathname: '/select-preferred-routes',
+                                    params: { driverId },
+                                });
+
+
+                        },
+                    },
+                ]}
+            />
+            <Modal visible={showLoadingModal} transparent animationType="fade">
+                <View style={styles.modalOverlay}>
+                    <View style={styles.modalContent}>
+                        <ActivityIndicator size="large" color="#000" />
+                        <Text style={{ marginTop: 10 }}>Registrando información...</Text>
+                    </View>
+                </View>
+            </Modal>
+
+        </ScrollView>
+    );
+}
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: '#fff'
+    },
+    wrapper: {
+        flex: 1,
+        backgroundColor: '#f8f8f8',
+    },
+    container: {
+        paddingBottom: 40,
+    },
+
+    vehicleTypeSelector: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        marginVertical: 20,
+        paddingHorizontal: 20,
+    },
+    vehicleButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff',
+        borderWidth: 1,
+        borderColor: '#e8e8e8',
+        borderRadius: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 16,
+        marginHorizontal: 6,
+    },
+    vehicleButtonActive: {
+        backgroundColor: '#000',
+        borderColor: '#000',
+    },
+    vehicleButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#000',
+        marginLeft: 8,
+    },
+    vehicleButtonTextActive: {
+        color: '#fff',
+    },
+    quickControls: {
+        marginTop: 15,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        marginBottom: 15,
+    },
+    quickControlButton: {
+        backgroundColor: '#fff',
+        borderWidth: 1,
+        borderColor: '#e8e8e8',
+        borderRadius: 12,
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        marginHorizontal: 10,
+    },
+    quickControlText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#000',
+    },
+    floorSelector: {
+        flexDirection: 'row',
+        justifyContent: 'center',
+        marginBottom: 20,
+    },
+    floorButton: {
+        backgroundColor: '#fff',
+        borderWidth: 1,
+        borderColor: '#e8e8e8',
+        borderRadius: 12,
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        marginHorizontal: 10,
+    },
+    floorButtonActive: {
+        backgroundColor: '#000',
+        borderColor: '#000',
+    },
+    floorButtonText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#000',
+    },
+    floorButtonTextActive: {
+        color: '#fff',
+    },
+    floorButtonDisabled: {
+        color: '#ccc',
+    },
+    seatMap: {
+        backgroundColor: '#fff',
+        borderRadius: 16,
+        padding: 20,
+        marginHorizontal: 20,
+        marginBottom: 20,
+        shadowColor: '#000',
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 4,
+    },
+    driverSeat: {
+        alignItems: 'center',
+        marginBottom: 30,
+    },
+    driverText: {
+        fontSize: 14,
+        fontWeight: '600',
+        color: '#666',
+        marginTop: 8,
+    },
+    seatsContainer: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+    },
+    seat: {
+        width: SEAT_SIZE,
+        height: SEAT_SIZE,
+        borderRadius: 8,
+        backgroundColor: '#f9f9f9',
+        justifyContent: 'center',
+        alignItems: 'center',
+        margin: SEAT_MARGIN,
+        borderWidth: 1,
+        borderColor: '#e8e8e8',
+    },
+    seatAvailable: {
+        backgroundColor: '#e8f5e9',
+        borderColor: '#a5d6a7',
+    },
+    seatText: {
+        fontSize: 10,
+        fontWeight: '600',
+        color: '#ccc',
+        marginTop: 4,
+    },
+    seatTextAvailable: {
+        color: '#000',
+    },
+    summary: {
+        backgroundColor: '#fff',
+        borderRadius: 16,
+        padding: 20,
+        marginHorizontal: 20,
+        marginBottom: 20,
+        shadowColor: '#000',
+        shadowOpacity: 0.08,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 4 },
+        elevation: 4,
+    },
+    summaryText: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#000',
+        textAlign: 'center',
+    },
+    summarySeats: {
+        fontSize: 14,
+        color: '#666',
+        textAlign: 'center',
+        marginTop: 8,
+    },
+    confirmButton: {
+        backgroundColor: '#000',
+        borderRadius: 14,
+        padding: 18,
+        alignItems: 'center',
+        marginHorizontal: 20,
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.2,
+        shadowRadius: 6,
+        elevation: 6,
+    },
+    confirmButtonText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: '700',
+    },
+    vehicleTypeContainer: {
+        backgroundColor: '#f0f0f0',
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        marginBottom: 15,
+    },
+    vehicleTypeText: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#333',
+        textAlign: 'center',
+    }, modalOverlay: {
+        flex: 1,
+        backgroundColor: 'rgba(0,0,0,0.5)',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    modalContent: {
+        backgroundColor: '#fff',
+        padding: 25,
+        borderRadius: 12,
+        alignItems: 'center',
+        marginHorizontal: 30,
+    },
+
+});

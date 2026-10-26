@@ -1,0 +1,103 @@
+// src/infrastructure/controllers/auth/check-session.controller.ts
+import { Controller, Get, Post, Req, Res, UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import { ApiTags } from '@nestjs/swagger';
+import { Request, Response } from 'express';
+import { CheckUseCase } from 'src/aplication/use-cases/admin/auth/check.use-case';
+@ApiTags('Panel - Admin - Auth')
+@Controller('auth')
+export class CheckSessionController {
+  constructor(
+    private readonly jwtService: JwtService,
+    private readonly checkcaseuse: CheckUseCase,
+  ) {}
+
+  @Get('check-session')
+  async checkSession(@Req() req: Request, @Res() res: Response) {
+    const token = req.cookies?.access_token;
+    // No existe la cookie
+    if (!token) {
+      return res.status(200).send({
+        ok: false,
+        message: 'No se encontró la cookie access_token',
+      });
+    }
+
+    try {
+      // Validar JWT
+      this.jwtService.verify(token);
+
+      // 📡 Validar contra AdminSession en DB
+      await this.checkcaseuse.validateAdminToken(token);
+
+      // 👉 Solo mensaje simple
+      return res.send({
+        ok: true,
+        message: 'Sesión válida',
+      });
+    } catch (err) {
+      return res.status(200).send({
+        ok: false,
+        message: 'Sesión no válida o expirada',
+      });
+    }
+  }
+
+  @Post('logout/admin')
+  async logoutadmin(@Req() req: Request, @Res() res: Response) {
+    const cookieNames = Object.keys(req.cookies);
+    try {
+      const token = req.cookies?.access_token;
+
+      if (!token) {
+        throw new UnauthorizedException('No hay sesión activa para cerrar');
+      }
+
+      await this.checkcaseuse.logoutAdmin(token);
+
+      // Eliminar todas las cookies recibidas
+      Object.keys(req.cookies).forEach(cookieName => {
+        res.clearCookie(cookieName, {
+          httpOnly: true,
+          secure: true,
+          sameSite: 'none',
+        });
+      });
+
+      return res.send({
+        ok: true,
+        message: 'Sesión cerrada correctamente',
+      });
+    } catch (err) {
+      throw new UnauthorizedException('Error al cerrar sesión');
+    }
+  }
+  @Get('check-session/App')
+  async checkSessionApp(@Req() req: Request, @Res() res: Response) {
+    try {
+      // 1️⃣ Obtiene el token del header Authorization
+      const authHeader = req.headers.authorization;
+      if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(403).json({ valid: false, message: 'Token no proporcionado' });
+      }
+
+      const token = authHeader.split(' ')[1];
+
+      // 2️⃣ Verifica el token con tu secret
+      const decoded = this.jwtService.verify(token, {
+        secret: process.env.JWT_SECRET, // asegúrate que este valor esté configurado
+      });
+      await this.checkcaseuse.validateTokenUsers(token);
+      // 3️⃣ Si todo está bien, responde con OK
+      return res.status(200).json({
+        valid: true,
+      });
+    } catch (error) {
+      // 4️⃣ Si falla la verificación, retorna 403
+      return res.status(403).json({
+        valid: false,
+        message: 'Token inválido o expirado',
+      });
+    }
+  }
+}

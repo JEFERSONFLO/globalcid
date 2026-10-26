@@ -1,0 +1,56 @@
+import { useLocalSearchParams } from 'expo-router';
+import React from 'react';
+import {
+    StyleSheet,
+    Text,
+    View
+} from 'react-native';
+export default function Header() {
+    const { id } = useLocalSearchParams();
+    const driver = {
+        id: id as string,
+        name: 'Juan Pérez',
+        avatar: 'https://randomuser.me/api/portraits/men/1.jpg',
+        rating: 4.8,
+        trips: 124,
+        vehicle: {
+            model: 'Toyota Hilux',
+            plate: 'ABC-123',
+            year: 2022,
+            color: 'Rojo',
+            soatValidUntil: '2025-12-31',
+            licenseNumber: 'B12345678',
+            seats: 5,
+            availableSeats: ['Delantero Derecho', 'Trasero Derecho', 'Trasero Izquierdo'],
+            type: 'Camioneta'
+        },
+        status: 'online',
+        lastConnection: '2023-05-15T10:30:00Z'
+    };
+
+    return (
+        <View style={styles.header}>
+            <Text style={styles.headerTitle}>Selecciona tu asiento</Text>
+            <Text style={styles.headerSubtitle}>Elige dónde quieres sentarte en el {driver?.vehicle.model}</Text>
+        </View>
+
+    )
+
+}
+const styles = StyleSheet.create({
+    header: {
+        padding: 24,
+        paddingBottom: 16,
+    },
+    headerTitle: {
+        fontSize: 24,
+        fontWeight: '700',
+        color: '#000',
+        marginBottom: 4,
+    },
+    headerSubtitle: {
+        fontSize: 16,
+        color: '#666',
+    },
+
+})

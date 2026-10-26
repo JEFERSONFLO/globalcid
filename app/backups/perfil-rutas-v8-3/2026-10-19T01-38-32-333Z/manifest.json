@@ -1,0 +1,6 @@
+{
+  "created": "2026-10-19T01:38:32.335Z",
+  "route": "app/User/profile/edit/[field].tsx",
+  "existedBefore": false,
+  "action": "Se creó la ruta dinámica sin modificar otros archivos"
+}

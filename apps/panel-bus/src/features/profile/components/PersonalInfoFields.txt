@@ -1,0 +1,128 @@
+import React from "react";
+import { TextField } from "@mui/material";
+import type { UserProfile } from "./PersonalInfoSection";
+
+interface PersonalInfoFieldsProps {
+    user: UserProfile;
+    tempUser: UserProfile;
+    isEditing: boolean;
+    onChange: (
+        field: keyof UserProfile
+    ) => (e: React.ChangeEvent<HTMLInputElement>) => void;
+}
+
+const PersonalInfoFields: React.FC<PersonalInfoFieldsProps> = ({
+    user,
+    tempUser,
+    isEditing,
+    onChange,
+}) => {
+    // Validaciones
+    const handleDNIChange =
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            const value = e.target.value.replace(/\D/g, "").slice(0, 8); // solo números, máximo 8
+            e.target.value = value;
+            onChange("dni")(e);
+        };
+
+    const handlePhoneChange =
+        (e: React.ChangeEvent<HTMLInputElement>) => {
+            let value = e.target.value.replace(/\D/g, ""); // solo números
+            if (value.startsWith("51")) value = value.slice(2); // si ya tiene el prefijo lo removemos
+            value = value.slice(0, 9); // máximo 9 dígitos
+            e.target.value = `+51${value ? " " + value : ""}`; // prefijo +51 automático
+            onChange("phone")(e);
+        };
+
+    return (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+                <TextField
+                    label="Nombre"
+                    value={isEditing ? tempUser.first_name : user.first_name}
+                    onChange={onChange("first_name")}
+                    fullWidth
+                    variant="outlined"
+                    disabled={!isEditing}
+                />
+            </div>
+
+            <div>
+                <TextField
+                    label="Apellidos"
+                    value={isEditing ? tempUser.last_name : user.last_name}
+                    onChange={onChange("last_name")}
+                    fullWidth
+                    variant="outlined"
+                    disabled={!isEditing}
+                />
+            </div>
+
+            <div>
+                <TextField
+                    label="DNI"
+                    value={isEditing ? tempUser.dni : user.dni}
+                    onChange={handleDNIChange}
+                    fullWidth
+                    variant="outlined"
+                    disabled={!isEditing}
+                    inputProps={{ inputMode: "numeric", pattern: "[0-9]*", maxLength: 8 }}
+                    error={isEditing && !!tempUser.dni && tempUser.dni.length !== 8}
+                    helperText={
+                        isEditing && tempUser.dni.length !== 8
+                            ? "El DNI debe tener 8 dígitos"
+                            : ""
+                    }
+                />
+            </div>
+
+            <div>
+                <TextField
+                    label="Teléfono"
+                    value={isEditing ? tempUser.phone : user.phone}
+                    onChange={handlePhoneChange}
+                    fullWidth
+                    variant="outlined"
+                    disabled={!isEditing}
+                    inputProps={{ inputMode: "numeric", pattern: "[0-9]*", maxLength: 13 }}
+                    error={
+                        isEditing &&
+                        !!tempUser.phone &&
+                        !/^\+51\s\d{9}$/.test(tempUser.phone)
+                    }
+                    helperText={
+                        isEditing && !/^\+51\s\d{9}$/.test(tempUser.phone)
+                            ? "Formato: +51 9XXXXXXXX"
+                            : ""
+                    }
+                />
+            </div>
+
+            <div className="col-span-1 sm:col-span-2">
+                <TextField
+                    label="Correo Electrónico"
+                    value={isEditing ? tempUser.email : user.email}
+                    onChange={onChange("email")}
+                    fullWidth
+                    variant="outlined"
+                    disabled={true}
+                />
+            </div>
+
+            <div className="col-span-1 sm:col-span-2 lg:col-span-3">
+                <TextField
+                    label="Dirección"
+                    value={isEditing ? tempUser.address : user.address}
+                    onChange={onChange("address")}
+                    fullWidth
+                    multiline
+                    rows={2}
+                    variant="outlined"
+                    disabled={!isEditing}
+                />
+            </div>
+        </div>
+    );
+};
+
+export default PersonalInfoFields;

@@ -1,0 +1,46 @@
+{
+  "datos_basicos": {
+    "nombre_apellido": "",
+    "telefono": "",
+    "correo": "",
+    "fotos_conductor": {
+      "frente": "",
+      "lado_derecho": "",
+      "lado_izquierdo": ""
+    }
+  },
+  "datos_conductor": {
+    "licencia_conducir": "",
+    "documento_identidad": "",
+    "alias_conductor": ""
+  },
+  "datos_vehiculo": {
+    "documento_propiedad": {
+      "numero": "",
+      "foto": ""
+    },
+    "soat": {
+      "numero": "",
+      "foto": "",
+      "fecha_vencimiento": ""
+    },
+    "revision_tecnica": {
+      "numero": "",
+      "foto": "",
+      "fecha_vencimiento": ""
+    },
+    "placa": {
+      "numero": "",
+      "foto": ""
+    }
+  },
+  "fotos_vehiculo": {
+    "delantera": "",
+    "trasera": "",
+    "lado_derecho": "",
+    "lado_izquierdo": "",
+    "tablero": "",
+    "asientos_delanteros": "",
+    "asientos_traseros": ""
+  }
+}

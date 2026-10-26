@@ -1,0 +1,72 @@
+async createPreference(userId: string, data: ConfirmReservationDto) {
+        const reservation = await this.subjecttocompanyUseCase.reservationcompany(
+            userId,
+            data,
+        );
+        if (!reservation) {
+            throw new Error('Paquete no encontrado');
+        }
+        const amount =
+            !reservation.reservation.totalPrice ||
+                Number(reservation.reservation.totalPrice) === 0
+                ? Number(reservation.busAvailability.encomiendaCost)
+                : Number(reservation.reservation.totalPrice);
+
+        const paymentData: PaymentInputCompany = {
+            reservationId: reservation.reservation.id,
+            preferenceId: '',
+            status: 'pending',
+            amount: amount,
+        };
+
+        const savedPayment = await this.PaymentCompanyRepository.save(paymentData);
+
+        const unitPrice =
+            !reservation.reservation.totalPrice ||
+                Number(reservation.reservation.totalPrice) === 0
+                ? Number(reservation.busAvailability.encomiendaCost)
+                : Number(reservation.reservation.totalPrice);
+
+        const item = {
+            id: reservation.reservation.id,
+            title: 'Reserva programada',
+            description: 'Reserva programada',
+            quantity: 1,
+            unit_price: unitPrice,
+        };
+
+
+        const response = await this.client
+            .create({
+                body: {
+                    items: [
+                        {
+                            id: item.id,
+                            title: item.title,
+                            description: item.description,
+                            quantity: item.quantity,
+                            category_id: 'Packages',
+                            unit_price: item.unit_price,
+                            currency_id: 'PEN',
+                        },
+                    ],
+                    back_urls: {
+                        success: `com.fflorescuba.appreservas://Shedule/reservation/ReservationDetails?idReservation=${reservation.reservation.id}`,
+                        failure: 'com.fflorescuba.appreservas://failure',
+                        pending: 'com.fflorescuba.appreservas://pending',
+                    },
+                    external_reference: savedPayment.id,
+                },
+            })
+            .then((res) => res)
+            .catch((err) => {
+                console.error('MercadoPago error:', err);
+                throw err;
+            });
+        await this.PaymentCompanyRepository.updatePreferenceId(
+            savedPayment.id,
+            response.id!,
+        );
+
+        return response;
+    }

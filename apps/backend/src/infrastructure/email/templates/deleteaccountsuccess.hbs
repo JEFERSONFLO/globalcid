@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>Cuenta Eliminada Exitosamente</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #fafafa;
+            color: #333;
+            padding: 20px;
+        }
+
+        .container {
+            background-color: #ffffff;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.1);
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .avatar {
+            width: 100px;
+            height: 100px;
+            border-radius: 50%;
+            object-fit: cover;
+            margin-bottom: 20px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        {{#if avatar}}
+        <img src="{{avatar}}" alt="Avatar" class="avatar">
+        {{/if}}
+        <h2>Hola {{firstName}} {{lastName}},</h2>
+        <p>Te confirmamos que tu cuenta asociada al correo <strong>{{email}}</strong> ha sido eliminada exitosamente.
+        </p>
+        <p>Lamentamos verte partir. Si en algún momento deseas regresar, estaremos encantados de darte la bienvenida
+            nuevamente.</p>
+        <p>Si tienes dudas o necesitas asistencia adicional, puedes contactarnos a través del correo <a
+                href="mailto:soporte@app-reservas.nextboost.tech">soporte@app-reservas.nextboost.tech</a>.</p>
+        <br>
+        <p>Gracias por habernos acompañado,<br>Equipo de Soporte</p>
+    </div>
+</body>
+
+</html>

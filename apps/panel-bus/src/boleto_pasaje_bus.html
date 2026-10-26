@@ -1,0 +1,319 @@
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-sans); }
+.wrap { display: flex; flex-direction: column; gap: 24px; padding: 1.5rem 0; align-items: center; }
+.ticket {
+  width: 340px;
+  background: var(--color-background-primary);
+  border: 0.5px solid var(--color-border-secondary);
+  border-radius: var(--border-radius-lg);
+  overflow: hidden;
+  font-size: 12px;
+}
+.ticket-header {
+  background: #1a1a2e;
+  color: #fff;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+.company-name { font-size: 15px; font-weight: 500; letter-spacing: 1px; }
+.company-sub { font-size: 10px; opacity: 0.7; margin-top: 2px; }
+.ticket-type {
+  background: #e8b84b;
+  color: #1a1a2e;
+  font-size: 9px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-top: 2px;
+}
+.route-bar {
+  background: #f5f0e8;
+  border-bottom: 0.5px solid var(--color-border-tertiary);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.city { font-size: 18px; font-weight: 500; color: #1a1a2e; }
+.city-sub { font-size: 9px; color: #888; margin-top: 1px; }
+.route-arrow {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.arrow-line {
+  width: 100%;
+  height: 1px;
+  background: #ccc;
+  position: relative;
+}
+.arrow-line::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: -3px;
+  border: 3px solid transparent;
+  border-left: 5px solid #ccc;
+}
+.duration { font-size: 9px; color: #aaa; }
+.body { padding: 12px 16px; }
+.section-label {
+  font-size: 9px;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+  margin-top: 10px;
+}
+.section-label:first-child { margin-top: 0; }
+.info-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.info-box {
+  background: var(--color-background-secondary);
+  border-radius: var(--border-radius-md);
+  padding: 7px 9px;
+}
+.info-box.full { grid-column: 1 / -1; }
+.info-key { font-size: 9px; color: var(--color-text-secondary); margin-bottom: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+.info-val { font-size: 12px; font-weight: 500; color: var(--color-text-primary); }
+.seat-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background: #1a1a2e;
+  color: #e8b84b;
+  font-size: 16px;
+  font-weight: 500;
+  border-radius: 8px;
+  margin-right: 6px;
+}
+.seat-row { display: flex; align-items: center; }
+.tear {
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  margin: 4px 0;
+}
+.tear-line {
+  flex: 1;
+  border-top: 1.5px dashed var(--color-border-secondary);
+}
+.tear-circle {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-background-secondary);
+  border: 0.5px solid var(--color-border-secondary);
+  margin: 0 -6px;
+  flex-shrink: 0;
+}
+.enc-header { font-size: 10px; font-weight: 500; padding: 8px 16px 0; color: var(--color-text-secondary); display: flex; align-items: center; gap: 6px; }
+.enc-tag {
+  background: #e8b84b22;
+  color: #a07a10;
+  font-size: 9px;
+  padding: 2px 7px;
+  border-radius: 8px;
+}
+.enc-body { padding: 6px 16px 14px; }
+.enc-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.qr-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--color-background-secondary);
+  padding: 10px 16px;
+  border-top: 0.5px solid var(--color-border-tertiary);
+}
+.qr-box {
+  width: 48px; height: 48px;
+  background: #1a1a2e;
+  border-radius: 4px;
+  display: grid;
+  grid-template-columns: repeat(5,1fr);
+  padding: 5px;
+  gap: 1px;
+}
+.qr-box span {
+  border-radius: 1px;
+  background: #fff;
+}
+.qr-box span.b { background: #1a1a2e; }
+.ticket-num { font-size: 11px; font-weight: 500; color: var(--color-text-primary); }
+.ticket-num small { display: block; font-size: 9px; color: var(--color-text-secondary); font-weight: 400; margin-bottom: 2px; }
+.total-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: var(--color-text-secondary);
+}
+.total-amount { font-size: 18px; font-weight: 500; color: #1a1a2e; }
+</style>
+
+<div class="wrap">
+  <h2 class="sr-only">Boleto de pasaje con encomienda - TransAndina S.A.</h2>
+
+  <div class="ticket">
+    <div class="ticket-header">
+      <div>
+        <div class="company-name">TRANS ANDINA</div>
+        <div class="company-sub">Transporte Interprovincial S.A.</div>
+      </div>
+      <div class="ticket-type">Boleta de venta</div>
+    </div>
+
+    <div class="route-bar">
+      <div>
+        <div class="city">ICA</div>
+        <div class="city-sub">Terminal principal</div>
+      </div>
+      <div class="route-arrow">
+        <div class="arrow-line"></div>
+        <div class="duration">5h 30min</div>
+      </div>
+      <div style="text-align:right">
+        <div class="city">LIMA</div>
+        <div class="city-sub">Plaza Norte</div>
+      </div>
+    </div>
+
+    <div class="body">
+      <div class="section-label">Datos del pasajero</div>
+      <div class="info-grid">
+        <div class="info-box full">
+          <div class="info-key">Nombre</div>
+          <div class="info-val">Juan Carlos Pérez Quispe</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">DNI</div>
+          <div class="info-val">45781236</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">Teléfono</div>
+          <div class="info-val">987 654 321</div>
+        </div>
+      </div>
+
+      <div class="section-label">Viaje</div>
+      <div class="info-grid">
+        <div class="info-box">
+          <div class="info-key">Fecha</div>
+          <div class="info-val">10/06/2026</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">Hora salida</div>
+          <div class="info-val">08:30 AM</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">Bus / Placa</div>
+          <div class="info-val">ABC-456</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">Tipo</div>
+          <div class="info-val">Económico</div>
+        </div>
+      </div>
+
+      <div class="section-label">Asiento</div>
+      <div class="seat-row">
+        <div class="seat-badge">12</div>
+        <div>
+          <div class="info-val">Asiento 12 — Piso 1</div>
+          <div style="font-size:10px; color:var(--color-text-secondary); margin-top:2px;">Ventana · lado derecho</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tear">
+      <div class="tear-circle"></div>
+      <div class="tear-line"></div>
+      <div style="font-size:9px; color:var(--color-text-secondary); margin:0 6px; white-space:nowrap;">ENCOMIENDA</div>
+      <div class="tear-line"></div>
+      <div class="tear-circle"></div>
+    </div>
+
+    <div class="enc-header">
+      <i class="ti ti-package" style="font-size:14px" aria-hidden="true"></i>
+      Detalle de encomienda
+      <span class="enc-tag">1 bulto</span>
+    </div>
+    <div class="enc-body">
+      <div class="info-grid">
+        <div class="info-box full">
+          <div class="info-key">Descripción</div>
+          <div class="info-val">Paquete ropa / documentos</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">Peso</div>
+          <div class="info-val">3.5 kg</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">Precio</div>
+          <div class="info-val">S/ 15.00</div>
+        </div>
+      </div>
+
+      <div class="section-label" style="margin-top:8px">Destinatario</div>
+      <div class="info-grid">
+        <div class="info-box full">
+          <div class="info-key">Nombre</div>
+          <div class="info-val">María Quispe Huamán</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">DNI</div>
+          <div class="info-val">38921045</div>
+        </div>
+        <div class="info-box">
+          <div class="info-key">Teléfono</div>
+          <div class="info-val">945 123 789</div>
+        </div>
+        <div class="info-box full">
+          <div class="info-key">Dirección entrega</div>
+          <div class="info-val">Av. Túpac Amaru 230, SJL</div>
+        </div>
+        <div class="info-box full">
+          <div class="info-key">Palabra clave</div>
+          <div class="info-val">ROSA</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="qr-row">
+      <div>
+        <div class="ticket-num">
+          <small>N° Comprobante</small>
+          B001-004782
+        </div>
+        <div style="margin-top:6px" class="total-row">
+          <span>Total pagado</span>
+        </div>
+        <div class="total-amount">S/ 55.00</div>
+        <div style="font-size:9px; color:var(--color-text-secondary); margin-top:2px;">Pasaje S/40 + Encomienda S/15</div>
+      </div>
+      <div>
+        <div class="qr-box">
+          <span></span><span class="b"></span><span></span><span class="b"></span><span></span>
+          <span class="b"></span><span></span><span class="b"></span><span></span><span class="b"></span>
+          <span></span><span class="b"></span><span></span><span class="b"></span><span></span>
+          <span class="b"></span><span></span><span class="b"></span><span></span><span class="b"></span>
+          <span></span><span class="b"></span><span></span><span class="b"></span><span></span>
+        </div>
+        <div style="font-size:9px; color:var(--color-text-secondary); text-align:center; margin-top:4px;">SUNAT</div>
+      </div>
+    </div>
+  </div>
+
+</div>

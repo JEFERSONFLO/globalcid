@@ -1,0 +1,60 @@
+services:
+  postgres:
+    image: postgres:18-alpine
+    container_name: globalcid-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: globalcid
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres123
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./database/backup/globalcid_completo.sql:/backup/globalcid_completo.sql:ro
+      - ./database/backup/restore-db.sh:/docker-entrypoint-initdb.d/01-restore-db.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d globalcid"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio:
+    image: quay.io/minio/minio:RELEASE.2025-07-23T15-54-02Z
+    container_name: globalcid-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  minio-create-buckets:
+    image: quay.io/minio/mc:RELEASE.2025-07-16T15-35-03Z
+    container_name: globalcid-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 minioadmin minioadmin; do sleep 2; done;
+      mc mb --ignore-existing local/globalcid-uploads;
+      mc mb --ignore-existing local/globalcid-public;
+      mc mb --ignore-existing local/globalcid-private;
+      mc anonymous set download local/globalcid-public;
+      mc anonymous set none local/globalcid-private;
+      exit 0;
+      "
+
+volumes:
+  postgres_data:
+  minio_data:

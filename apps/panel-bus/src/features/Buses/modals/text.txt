@@ -1,0 +1,19 @@
+interface ServicesModalProps {
+    open: boolean;
+    onClose: () => void;
+    selectedBus: BusResponse | null;
+    onAddService: () => void;
+    onSave: (busData: BusResponse) => void;
+}
+
+export const ServicesModal: React.FC<ServicesModalProps> = ({
+    open,
+    onClose,
+    selectedBus,
+    onAddService,
+    onSave,
+
+    <MuiButton onClick={handleClose}>Cerrar</MuiButton>
+                        <MuiButton onClick={onAddService} variant="contained">
+                            Agregar Servicio
+                        </MuiButton>

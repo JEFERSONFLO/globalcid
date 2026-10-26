@@ -1,0 +1,88 @@
+import {
+    Delete as DeleteIcon,
+    Edit as EditIcon,
+    Visibility as ViewIcon,
+} from "@mui/icons-material";
+import { Avatar } from "@mui/material";
+import {
+    GridActionsCellItem,
+    type GridColDef,
+    type GridRowParams,
+} from "@mui/x-data-grid";
+import type { AdminUser, RolesAdmin } from "../../types/admin.type";
+
+export const getUserColumns = (
+    handleViewDetails: (user: AdminUser) => void,
+    handleEditUser: (indexId: string) => void,
+    handleDeleteUser: (indexId: string) => void
+): GridColDef<AdminUser>[] => [
+        {
+            field: "avatar",
+            headerName: "",
+            width: 60,
+            renderCell: (params) => (
+                <Avatar
+                    src={params.value as string}
+                    alt={params.row.name}
+                />
+            ),
+            sortable: false,
+            filterable: false,
+        },
+        {
+            field: "name",
+            headerName: "Nombre",
+            flex: 1,
+            minWidth: 150,
+        },
+        {
+            field: "email",
+            headerName: "Email",
+            flex: 1,
+            minWidth: 200,
+        },
+        {
+            field: "role",
+            headerName: "Rol",
+            width: 120,
+            renderCell: (params) => {
+                const role = params.value as RolesAdmin;
+                return <span>{role}</span>;
+            },
+        },
+        {
+            field: "lastLogin",
+            headerName: "Último acceso",
+            width: 180,
+            valueFormatter: (params: string) => {
+                if (!params) return "Nunca";
+                return new Date(params).toLocaleString();
+            },
+        },
+        {
+            field: "actions",
+            type: "actions",
+            headerName: "Acciones",
+            width: 120,
+            getActions: (params: GridRowParams<AdminUser>) => [
+                <GridActionsCellItem
+                    icon={<ViewIcon />}
+                    label="Ver detalles"
+                    onClick={() => handleViewDetails(params.row)}
+                    showInMenu={false}
+                />,
+                <GridActionsCellItem
+                    icon={<EditIcon />}
+                    label="Editar"
+                    onClick={() => handleEditUser(params.row.id)}
+                    showInMenu
+                />,
+                <GridActionsCellItem
+                    icon={<DeleteIcon />}
+                    label="Eliminar"
+                    onClick={() => handleDeleteUser(params.row.id)}
+                    showInMenu
+                />,
+            ],
+        },
+    ];

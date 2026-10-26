@@ -1,0 +1,174 @@
+/* import { useUserLocation } from '@/context/LocationContext';
+import { FontAwesome6 } from '@expo/vector-icons';
+import BottomSheet from '@gorhom/bottom-sheet';
+import { Camera, MapView, PointAnnotation } from '@maplibre/maplibre-react-native';
+import { useLocalSearchParams } from 'expo-router';
+import React, { useRef, useState } from 'react';
+import {
+    StyleSheet,
+    View
+} from 'react-native';
+import { DriverDetail } from '../Driver/detailsDriver/types/DriverDetailType';
+import BottomSheetViewComponent from './components/BottonSheetView/BottomSheetView';
+import Header from './components/Header/Header';
+
+export default function MyLocationScreen() {
+
+    const { driver } = useLocalSearchParams();
+    const parsedDriver: DriverDetail = JSON.parse(driver as string);
+    const bottomSheetRef = useRef<BottomSheet>(null);
+    const { pickup, coords } = useUserLocation();
+    const snapPoints = ['5%', '60%', '60%'];
+    const [destination, setDestination] = useState('');
+
+    const isReady =
+        coords &&
+        typeof coords.latitude === 'number' &&
+        typeof coords.longitude === 'number';
+
+    if (!isReady) {
+        return <View style={styles.loadingContainer} />;
+    }
+
+    const coordinate: [number, number] = [coords.longitude, coords.latitude];
+
+    return (
+        <>
+            <Header />
+            <View style={styles.mapContainer}>
+                <MapView
+                    style={styles.map}
+                    mapStyle={`https://api.maptiler.com/maps/streets-v2/style.json?key=0GC91cTXdkGthKlKj0m6`}
+                >
+                    <Camera
+                        zoomLevel={18}
+                        centerCoordinate={coordinate}
+                    />
+                    <PointAnnotation
+                        id="user-location"
+                        coordinate={coordinate}
+                        key={`user-location-${coordinate[0]}-${coordinate[1]}`}
+                    >
+                        <View collapsable={false} style={styles.markerContainer}>
+                            <FontAwesome6 name="location-dot" size={28} color="#007bff" />
+                        </View>
+                    </PointAnnotation>
+                </MapView>
+            </View>
+
+            <BottomSheetViewComponent
+                bottomSheetRef={bottomSheetRef}
+                snapPoints={snapPoints}
+                destination={destination}
+                pickup={pickup}
+                coords={coords}
+                driver={parsedDriver}
+            />
+        </>
+    );
+}
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: '#f8f8f8',
+    },
+    mapContainer: {
+        flex: 1,
+        marginBottom: 40
+    },
+    map: {
+        flex: 1,
+        marginBottom: 0
+    },
+    loadingContainer: {
+        flex: 1,
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: '#e0e0e0',
+    },
+    markerContainer: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+});
+ */
+
+
+/* import { useUserLocation } from '@/context/LocationContext';
+import { FontAwesome6, Ionicons } from '@expo/vector-icons';
+import BottomSheet from '@gorhom/bottom-sheet';
+import { useLocalSearchParams } from 'expo-router';
+import React, { useRef, useState } from 'react';
+import {
+    ActivityIndicator,
+    StyleSheet,
+    View
+} from 'react-native';
+import MapView, { Marker } from 'react-native-maps';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import BottomSheetViewComponent from './components/BottonSheetView/BottomSheetView';
+import Header from './components/Header/Header';
+
+export default function MyLocationScreen() {
+    const { position } = useLocalSearchParams();
+    const bottomSheetRef = useRef<BottomSheet>(null);
+    const mapRef = useRef<MapView>(null);
+    const { pickup, coords } = useUserLocation();
+    const snapPoints = ['5%', '60%', '60%'];
+    const [destination, setDestination] = useState('');
+    return (
+        <SafeAreaView style={styles.safeArea}>
+            <Header />
+            <View style={styles.mapContainer}>
+                {!coords ? (
+                    <View style={[styles.map, styles.loadingContainer]}>
+                        <ActivityIndicator size="large" color="#999" />
+                        <Ionicons name="location" size={32} color="#999" />
+                    </View>
+                ) : (
+                    <MapView
+                        ref={mapRef}
+                        style={styles.map}
+                        initialRegion={{
+                            latitude: coords.latitude,
+                            longitude: coords.longitude,
+                            latitudeDelta: 0.00,
+                            longitudeDelta: 0.00,
+                        }}>
+                        <Marker coordinate={coords}>
+                            <FontAwesome6 name="location-dot" size={28} color="#007bff" />
+                        </Marker>
+                    </MapView>
+                )}
+            </View>
+            <BottomSheetViewComponent
+                bottomSheetRef={bottomSheetRef}
+                snapPoints={snapPoints}
+                destination={destination}
+                pickup={pickup}
+                coords={coords}
+            />
+        </SafeAreaView>
+    );
+}
+
+const styles = StyleSheet.create({
+    safeArea: {
+        flex: 1,
+        backgroundColor: '#f8f8f8',
+    },
+    mapContainer: {
+        flex: 1,
+        marginBottom: 40
+    },
+    map: {
+        ...StyleSheet.absoluteFillObject,
+    },
+    loadingContainer: {
+        justifyContent: 'center',
+        alignItems: 'center',
+        backgroundColor: '#e0e0e0',
+    },
+});
+ */

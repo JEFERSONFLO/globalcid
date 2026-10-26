@@ -1,0 +1,244 @@
+import * as fs from 'fs';
+import { Injectable, BadRequestException } from '@nestjs/common';
+import { SftpService } from 'src/infrastructure/Ftp/ftp.service';
+import * as path from 'path';
+import * as stream from 'stream';
+const BaseUrls = `https://globalcid.vynacode.com/uploads/local`;
+@Injectable()
+export class FileUploadService {
+  constructor(private readonly ftpService: SftpService) { }
+
+  async uploadGeneric(
+    file: Express.Multer.File,
+    options: {
+      mimetypesAllowed: string[];
+      remotePath: string;
+      urlBase: string;
+      fileNameGenerator?: (file: Express.Multer.File) => string;
+    },
+  ): Promise<string> {
+    if (!file) {
+      throw new BadRequestException('No se recibió archivo');
+    }
+
+    if (!options.mimetypesAllowed.includes(file.mimetype)) {
+      throw new BadRequestException(
+        `Tipo de archivo no permitido: ${file.mimetype}`,
+      );
+    }
+
+    const finalFileName = options.fileNameGenerator
+      ? options.fileNameGenerator(file)
+      : file.filename;
+
+    const tempPath = file.path;
+
+    try {
+      await this.ftpService.uploadFile(
+        fs.createReadStream(tempPath),
+        options.remotePath,
+        finalFileName,
+      );
+
+      return `${options.urlBase}/${finalFileName}`;
+    } catch (err) {
+      console.error('Error subiendo archivo:', err);
+      throw new BadRequestException('No se pudo subir el archivo');
+    } finally {
+      // Limpieza de archivo temporal
+      try {
+        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath);
+      } catch (err) {
+        console.error('Error al eliminar archivo temporal:', err);
+      }
+
+      // ✅ Limpieza segura del archivo temporal (NO sync, NO global)
+      try {
+        await fs.promises.unlink(tempPath);
+      } catch (err: any) {
+        // EPERM y ENOENT son esperables bajo carga en Windows
+        if (err.code !== 'EPERM' && err.code !== 'ENOENT') {
+          console.error('Error al eliminar archivo temporal:', err);
+        }
+      }
+    }
+  }
+  // ----------------------------
+  // NUEVO: subir desde buffer
+  // ----------------------------
+  async uploadBuffer(
+    buffer: Buffer,
+    options: {
+      mimetype: string;
+      remotePath: string;
+      urlBase: string;
+      originalName: string;
+      fileNameGenerator?: (originalName: string) => string;
+    },
+  ): Promise<{ urlBase: string }> {
+    if (!buffer || !Buffer.isBuffer(buffer)) {
+      throw new BadRequestException('Buffer inválido');
+    }
+
+    const finalFileName = options.fileNameGenerator
+      ? options.fileNameGenerator(options.originalName)
+      : options.originalName;
+
+    // crear stream desde buffer
+    const readStream = new stream.PassThrough();
+    readStream.end(buffer);
+
+    try {
+      await this.ftpService.uploadFile(readStream, options.remotePath, finalFileName);
+
+      return { urlBase: `${options.urlBase}/${finalFileName}` };
+    } catch (err) {
+      console.error('Error subiendo buffer:', err);
+      throw new BadRequestException('No se pudo subir el archivo');
+    }
+  }
+  async uploadDriverFace(
+    type: string,
+    driverId: string,
+    file: Express.Multer.File,
+  ) {
+    return this.uploadGeneric(file, {
+      mimetypesAllowed: [
+        'image/jpeg',
+        'image/jpg',
+        'image/png',
+        'image/webp',
+        'image/heic',
+        'image/heif',
+      ],
+      remotePath: `/Files/${driverId}/Driver/DriverFace/`,
+      urlBase: `${BaseUrls}/Files/${driverId}/Driver/DriverFace`,
+      fileNameGenerator: (f) => {
+        const timestamp = Date.now();
+        const originalName = f.originalname || f.filename || 'file.png';
+        const ext = path.extname(originalName) || '.png';
+        return `${type}-face-${timestamp}${ext}`;
+      },
+    });
+  }
+
+
+  async uploadDocumentVehicle(
+    type: string,
+    driverId: string,
+    file: Express.Multer.File,
+  ) {
+    return this.uploadGeneric(file, {
+      mimetypesAllowed: [
+        'image/jpeg',
+        'image/jpg',
+        'image/png',
+        'image/webp',
+        'image/heic',
+        'image/heif',
+      ],
+      remotePath: `/Files/${driverId}/Driver/Vehicles/Documents/`,
+      urlBase: `${BaseUrls}/Files/${driverId}/Driver/Vehicles/Documents/`,
+
+      fileNameGenerator: (f) => {
+        const timestamp = Date.now();
+        const originalName = f.originalname || f.filename || 'file.png';
+        const ext = path.extname(originalName) || '.png';
+        return `${type}-document-${timestamp}${ext}`;
+      },
+    });
+  }
+  async uploadAvatarDriver(driverId: string, file: Express.Multer.File) {
+    return this.uploadGeneric(file, {
+      mimetypesAllowed: [
+        'image/jpeg',
+        'image/jpg',
+        'image/png',
+        'image/webp',
+        'image/heic',
+        'image/heif',
+      ],
+      remotePath: `/Files/${driverId}/Driver/Avatar/`,
+      urlBase: `${BaseUrls}/Files/${driverId}/Driver/Avatar`,
+
+      fileNameGenerator: (f) => {
+        const timestamp = Date.now();
+        const originalName = f.originalname || f.filename || 'file.png';
+        const ext = path.extname(originalName) || '.png';
+        return `avatar-${timestamp}${ext}`;
+      },
+    });
+  }
+  async uploadAvatar(userId: string, file: Express.Multer.File) {
+    const result = await this.uploadGeneric(file, {
+      mimetypesAllowed: [
+        'image/jpeg',
+        'image/jpg',
+        'image/png',
+        'image/webp',
+        'image/heic',
+        'image/heif',
+      ],
+      remotePath: `/Files/${userId}/Avatar`, // solo hasta Avatar
+      urlBase: `${BaseUrls}/Files/${userId}/Avatar`, // igual
+      fileNameGenerator: (f) => {
+        const timestamp = Date.now();
+        const originalName = f.originalname || f.filename || 'file.png';
+        const ext = path.extname(originalName) || '.png';
+        return `avatar-${timestamp}${ext}`;
+      },
+    });
+
+    console.log('Upload result:', result);
+    return result;
+  }
+
+
+  async uploadGalleryVehicles(userId: string, file: Express.Multer.File) {
+    return this.uploadGeneric(file, {
+      mimetypesAllowed: [
+        'image/jpeg',
+        'image/jpg',
+        'image/png',
+        'image/webp',
+        'image/heic',
+        'image/heif',
+      ],
+      remotePath: `/Files/${userId}/Driver/Vehicles/Photos`,
+      urlBase: `${BaseUrls}/Files/${userId}/Driver/Vehicles/Photos`,
+
+      fileNameGenerator: (f) => {
+        const timestamp = Date.now();
+        const originalName = f.originalname || f.filename || 'file.png';
+        const ext = path.extname(originalName) || '.png';
+        return `vahicle-${timestamp}${ext}`;
+      },
+    });
+  }
+
+  async uploadApk(
+    file: Express.Multer.File,
+    version: string,
+    customName?: string,
+  ): Promise<string> {
+    return this.uploadGeneric(file, {
+      mimetypesAllowed: [
+        'application/vnd.android.package-archive',
+        'application/octet-stream',
+        'application/x-java-archive',
+        'application/zip',
+      ],
+      remotePath: `/comapny/Apk/`,
+      urlBase: `${BaseUrls}/comapny/Apk/`,
+
+      fileNameGenerator: (f) => {
+        const baseName = customName
+          ? customName.replace(/\.apk$/i, '') // quitar ".apk" si viene
+          : (f.originalname || f.filename || 'app').replace(/\.apk$/i, '');
+        return `${baseName}-${version}.apk`;
+      },
+    });
+  }
+
+
+}

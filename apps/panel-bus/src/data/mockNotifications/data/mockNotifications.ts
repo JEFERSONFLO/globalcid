@@ -1,0 +1,76 @@
+// src/data/mockNotifications.ts
+import type { Notification } from "../../../components/layouts/types/Notification";
+
+export const MockNotifications: Notification[] = [
+  {
+    id: "1",
+    type: "driver_verified",
+    title: "Conductor verificado",
+    message: "El conductor Juan Pérez ha sido verificado exitosamente",
+    date: new Date(Date.now() - 1000 * 60 * 5),
+    read: false,
+    relatedId: "driver_123",
+    actorName: "Juan Pérez",
+  },
+  {
+    id: "2",
+    type: "driver_low_rating",
+    title: "Conductor con baja puntuación",
+    message:
+      "El conductor Carlos Gómez tiene una puntuación promedio de 2.3 estrellas",
+    date: new Date(Date.now() - 1000 * 60 * 60),
+    read: false,
+    relatedId: "driver_456",
+    actorName: "Carlos Gómez",
+    rating: 2.3,
+  },
+  {
+    id: "3",
+    type: "user_low_rating",
+    title: "Usuario con baja puntuación",
+    message:
+      "El usuario María López tiene una puntuación promedio de 2.1 estrellas",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 3),
+    read: true,
+    relatedId: "user_789",
+    actorName: "María López",
+    rating: 2.1,
+  },
+  {
+    id: "4",
+    type: "bad_rating",
+    title: "Mala calificación recibida",
+    message: "Has recibido una calificación de 1 estrella en tu último viaje",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 24),
+    read: true,
+    relatedId: "trip_101",
+    rating: 1,
+  },
+  {
+    id: "5",
+    type: "good_rating",
+    title: "Excelente calificación",
+    message: "El conductor Pedro Martínez tiene un promedio de 4.9 estrellas",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 2),
+    read: false,
+    relatedId: "driver_202",
+    actorName: "Pedro Martínez",
+    rating: 4.9,
+  },
+  {
+    id: "6",
+    type: "new_feature",
+    title: "Nueva función disponible",
+    message: "Ahora puedes programar viajes con anticipación",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 3),
+    read: true,
+  },
+  {
+    id: "7",
+    type: "promotion",
+    title: "Promoción especial",
+    message: "20% de descuento en tus próximos 3 viajes con el código PROMO20",
+    date: new Date(Date.now() - 1000 * 60 * 60 * 24 * 5),
+    read: true,
+  },
+];

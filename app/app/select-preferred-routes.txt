@@ -1,0 +1,196 @@
+import { useRegisterRoutesDriver } from "@/features/Driver/Routes/hook/useRegisterRoutesDriver";
+
+import { Ionicons } from "@expo/vector-icons";
+import { router, useLocalSearchParams } from "expo-router";
+import React, { useState } from "react";
+import {
+    Alert,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+} from "react-native";
+
+export default function SelectPreferredRoutesScreen() {
+    const { driverId } = useLocalSearchParams<{ driverId: string }>();
+    const { handleRegisterRoutes, loading, error } = useRegisterRoutesDriver();
+
+    const { routes } = usePreferredRoutes();
+    const [selectedRoutes, setSelectedRoutes] = useState<string[]>([]);
+
+    const toggleRoute = (routeId: string) => {
+        setSelectedRoutes((prev) =>
+            prev.includes(routeId)
+                ? prev.filter((id) => id !== routeId)
+                : prev.length < 3
+                    ? [...prev, routeId]
+                    : prev
+        );
+    };
+
+    const confirmSelection = async () => {
+        if (selectedRoutes.length < 1) {
+            Alert.alert(
+                "Selección requerida",
+                "Debes seleccionar al menos una ruta."
+            );
+            return;
+        }
+
+        if (!driverId) {
+            Alert.alert("Error", "No se encontró el ID del conductor.");
+            return;
+        }
+
+        const result = await handleRegisterRoutes({
+            driverId,
+            routerId: selectedRoutes,
+        });
+
+        if (result) {
+            Alert.alert(
+                "¡Rutas guardadas!",
+                result.message || "Tus rutas preferidas han sido registradas.",
+                [
+                    {
+                        text: "OK",
+                        onPress: () => router.replace("/VehiclePhotoUpload"),
+                    },
+                ]
+            );
+        }
+    };
+
+    return (
+        <View style={styles.container}>
+            <View style={styles.header}>
+                <Text style={styles.title}>Selecciona tus rutas asignadas</Text>
+
+                <Text style={styles.subtitle}>Elige entre 1 y 3 rutas</Text>
+            </View>
+
+
+            <ScrollView
+                style={styles.scroll}
+                contentContainerStyle={styles.scrollContent}
+                showsVerticalScrollIndicator={false}
+            >
+                {routes.map((route) => {
+                    const isSelected = selectedRoutes.includes(route.id);
+                    return (
+                        <TouchableOpacity
+                            key={route.id}
+                            style={[styles.routeItem, isSelected && styles.routeItemSelected]}
+                            onPress={() => toggleRoute(route.id)}
+                            activeOpacity={0.7}
+                        >
+                            <View style={styles.routeInfo}>
+                                <Text style={styles.routeName}>{route.name}</Text>
+                                <Text style={styles.routeDetails}>
+                                    {route.origin} → {route.destination}
+                                </Text>
+                            </View>
+                            {isSelected && (
+                                <Ionicons name="checkmark-circle" size={24} color="black" />
+                            )}
+                        </TouchableOpacity>
+                    );
+                })}
+            </ScrollView>
+
+            <View style={styles.footer}>
+                <TouchableOpacity
+                    style={[
+                        styles.confirmButton,
+                        (selectedRoutes.length === 0 || loading) &&
+                        styles.confirmButtonDisabled,
+                    ]}
+                    onPress={confirmSelection}
+                    disabled={selectedRoutes.length === 0 || loading}
+                >
+                    <Text style={styles.confirmButtonText}>
+                        {loading
+                            ? "Guardando..."
+                            : `Confirmar ${selectedRoutes.length > 0 ? `(${selectedRoutes.length})` : ""
+                            }`}
+                    </Text>
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        padding: 24,
+        backgroundColor: "white",
+    },
+    header: {
+        marginBottom: 24,
+    },
+    title: {
+        fontSize: 22,
+        fontWeight: "700",
+        color: "black",
+        marginBottom: 4,
+    },
+    subtitle: {
+        fontSize: 16,
+        color: "#666",
+    },
+    scroll: {
+        flex: 1,
+        marginBottom: 16,
+    },
+    scrollContent: {
+        paddingBottom: 8,
+    },
+    routeItem: {
+        padding: 16,
+        borderBottomWidth: 1,
+        borderBottomColor: "#eee",
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        borderRadius: 8,
+        marginBottom: 8,
+    },
+    routeItemSelected: {
+        backgroundColor: "#f5f5f5",
+        borderLeftWidth: 3,
+        borderLeftColor: "black",
+    },
+    routeInfo: {
+        flex: 1,
+    },
+    routeName: {
+        fontSize: 16,
+        fontWeight: "600",
+        color: "black",
+        marginBottom: 2,
+    },
+    routeDetails: {
+        fontSize: 14,
+        color: "#666",
+    },
+    footer: {
+        paddingTop: 16,
+    },
+    confirmButton: {
+        backgroundColor: "black",
+        padding: 16,
+        borderRadius: 8,
+        alignItems: "center",
+        justifyContent: "center",
+    },
+    confirmButtonDisabled: {
+        opacity: 0.5,
+    },
+    confirmButtonText: {
+        color: "white",
+        fontSize: 16,
+        fontWeight: "600",
+    },
+});

@@ -1,0 +1,258 @@
+import { colors } from "@/theme/colors";
+import { Dimensions, StyleSheet } from "react-native";
+const { width } = Dimensions.get("window");
+export const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: "#ffffffff",
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    padding: 20,
+    paddingTop: 50,
+    backgroundColor: "#fff",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e8e8e8",
+  },
+  headerTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#000",
+  },
+  notificationIcon: {
+    position: "relative",
+    padding: 5,
+  },
+  notificationBadge: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: "#ff3b30",
+  },
+  notificationsPanel: {
+    position: "absolute",
+    top: 100,
+    right: 20,
+    width: width * 0.8,
+    maxHeight: 300,
+    backgroundColor: "#fff",
+    borderRadius: 12,
+    padding: 15,
+    zIndex: 100,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 8,
+    elevation: 5,
+  },
+  notificationsTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#000",
+    marginBottom: 10,
+  },
+  notificationItem: {
+    paddingVertical: 12,
+    paddingHorizontal: 5,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
+  },
+  unreadNotification: {
+    backgroundColor: "#f9f9f9",
+  },
+  notificationTitle: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#000",
+  },
+  notificationTime: {
+    fontSize: 12,
+    color: "#666",
+    marginTop: 3,
+  },
+  tabs: {
+    flexDirection: "row",
+    backgroundColor: "#fff",
+    borderBottomWidth: 1,
+    borderBottomColor: "#e8e8e8",
+    marginBottom: 20,
+  },
+  tab: {
+    flex: 1,
+    paddingVertical: 15,
+    alignItems: "center",
+  },
+  activeTab: {
+    borderBottomWidth: 2,
+    borderBottomColor: colors.primary,
+  },
+  tabText: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#666",
+  },
+  activeTabText: {
+    color: colors.primary,
+  },
+  chatsList: {
+    paddingBottom: 20,
+  },
+  chatItem: {
+    flexDirection: "row",
+    backgroundColor: "#fff",
+    padding: 15,
+    marginBottom: 1,
+    borderBottomWidth: 1,
+    borderBottomColor: "#f0f0f0",
+    position: "relative",
+  },
+  chatAvatar: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    backgroundColor: "#f0f0f0",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 15,
+  },
+  chatContent: {
+    flex: 1,
+  },
+  chatHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginBottom: 5,
+  },
+  chatName: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#000",
+  },
+  chatTime: {
+    fontSize: 12,
+    color: "#666",
+  },
+  chatMessage: {
+    fontSize: 14,
+    color: "#666",
+    marginBottom: 10,
+  },
+  tripInfo: {
+    marginTop: 5,
+  },
+  tripDetail: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 5,
+  },
+  tripText: {
+    fontSize: 12,
+    color: "#666",
+    marginLeft: 5,
+  },
+  unreadBadge: {
+    position: "absolute",
+    top: 40,
+    right: 15,
+    width: 25,
+    height: 25,
+    borderRadius: 15,
+    backgroundColor: colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  unreadBadgeText: {
+    color: "#fff",
+    fontWeight: "bold",
+    fontSize: 10,
+    textAlign: "center",
+  },
+  profileContent: {
+    paddingBottom: 30,
+  },
+  profileHeader: {
+    alignItems: "center",
+    padding: 25,
+    backgroundColor: "#fff",
+    marginBottom: 10,
+  },
+  profileAvatar: {
+    width: 120,
+    height: 120,
+    borderRadius: 60,
+    backgroundColor: "#f0f0f0",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 15,
+  },
+  profileName: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: "#000",
+    marginBottom: 5,
+  },
+  profileRating: {
+    fontSize: 16,
+    color: "#000",
+  },
+  profileSection: {
+    backgroundColor: "#fff",
+    padding: 20,
+    marginBottom: 10,
+  },
+  sectionTitle: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: "#000",
+    marginBottom: 15,
+  },
+  infoItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 15,
+  },
+  infoText: {
+    fontSize: 14,
+    color: "#666",
+    marginLeft: 10,
+  },
+  statsContainer: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  statItem: {
+    alignItems: "center",
+    flex: 1,
+  },
+  statNumber: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#000",
+  },
+  statLabel: {
+    fontSize: 12,
+    color: "#666",
+    marginTop: 5,
+  },
+  profilePhoto: {
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+  },
+  notificationBody: {
+    fontSize: 14,
+    color: "#555",
+    marginBottom: 6,
+  },
+  notificationSender: {
+    fontSize: 13,
+    fontStyle: "italic",
+    color: "#777",
+    marginBottom: 2,
+  },
+});

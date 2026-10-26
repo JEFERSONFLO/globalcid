@@ -1,0 +1,79 @@
+/* import React from 'react';
+import { Text } from 'react-native';
+const tabcenter = () => {
+  return <Text>tabcenter</Text>;
+};
+
+export default tabcenter;
+ */
+
+ /* 
+const styles = StyleSheet.create({
+  navbarItemResalt: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: 0,
+    width: 64,
+    backgroundColor: '#000',
+    borderRadius: 9999,
+    justifyContent: 'center',
+    aspectRatio: 1,
+    marginTop: -42,
+
+
+  },
+}); */
+
+{/*       <Tabs.Screen
+        name="tabcenter"
+        options={{
+          title: 'hla',
+          tabBarLabel: () => null,
+          tabBarIcon: () => (
+            <IconSymbol size={28} name="flag.fill" color="#fff" />
+          ),
+          tabBarButton: () => (
+            <TouchableOpacity style={styles.navbarItemResalt}>
+              <IconSymbol size={28} name="flag.fill" color="#fff" />
+            </TouchableOpacity>
+          ),
+        }}
+      /> */}
+
+
+      {
+    /*    {activeTab === "reservar" && (
+                        <RoutesAvailablesTripFast
+                            routes={routes}
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            onRoutePress={handleRouteSelection}
+                        />
+                    )}
+                    {activeTab === "programar" && (
+                        <RoutesAvailablesTrip
+                            routes={routes}
+                            refreshing={refreshing}
+                            onRefresh={onRefresh}
+                            onRoutePress={handleRouteSelection}
+                        />
+                    )} */
+}
+
+/*   const onRefresh = async () => {
+setRefreshing(true);
+await fetchRoutes();
+setRefreshing(false);
+};
+const handleRouteSelection = async () => {
+try {
+await AsyncStorage.setItem("initialscreenmodal", "true");
+console.log("Ruta seleccionada, AsyncStorage actualizado.");
+} catch (error) {
+console.error("Error guardando en AsyncStorage", error);
+}
+}; */
+
+/*     const { routes, fetchRoutes } = usePreferredRoutes();
+    const [refreshing, setRefreshing] = useState(false); */

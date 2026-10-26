@@ -1,0 +1,36 @@
+{
+  "name": "globalcid",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "pnpm@10.33.0",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "@grpc/grpc-js@<1.13.6": "1.14.6",
+      "@istanbuljs/load-nyc-config>js-yaml": "4.3.2",
+      "@prisma/config>deepmerge-ts": "8.0.2",
+      "axios@>=1.0.0 <1.20.0": "1.20.0",
+      "handlebars@>=3.0.0 <4.7.10": "4.7.10",
+      "js-yaml@>=4.0.0 <4.3.2": "4.3.2",
+      "multer@>=2.0.0 <2.4.0": "2.4.0",
+      "nodemailer@>=9.0.0 <10.0.9": "10.2.0",
+      "prisma>mysql2": "3.24.6",
+      "uuid@>=9.0.0 <11.1.1": "11.1.1"
+    }
+  },
+  "scripts": {
+    "dev": "pnpm -r --parallel run dev",
+    "build": "pnpm -r run build",
+    "build:backend": "pnpm --dir apps/backend run build",
+    "build:admin": "pnpm --dir apps/panel-admin run build",
+    "build:bus": "pnpm --dir apps/panel-bus run build",
+    "start:prod": "pnpm --dir apps/backend run start:prod",
+    "test:admin": "pnpm --dir apps/panel-admin run test",
+    "test:backend": "pnpm --dir apps/backend run test",
+    "prisma:generate": "pnpm --dir apps/backend exec prisma generate",
+    "prisma:migrate": "pnpm --dir apps/backend exec prisma migrate deploy",
+    "test:integration": "node scripts/run-auth-integration.cjs"
+  }
+}

@@ -1,0 +1,39 @@
+import { Injectable, NotFoundException } from '@nestjs/common';
+import { StaffAuditAction } from 'generated/prisma/client';
+import { StaffAuditQueryDto, StaffSecurityQueryDto } from 'src/aplication/dtos/admin/staff-security/staff-security.dto';
+import { prisma } from 'src/lib/prisma';
+
+@Injectable()
+export class PrismaStaffSecurityRepository {
+  async listSessions(query: StaffSecurityQueryDto) {
+    const where = { is_active: true, ...(query.accountId ? { account_id: query.accountId } : {}) };
+    const [data, total] = await Promise.all([
+      prisma.staffSession.findMany({ where, skip: (query.page - 1) * query.limit, take: query.limit, orderBy: { created_at: 'desc' }, select: { id: true, account_id: true, created_at: true, expires_at: true, is_active: true, account: { select: { email: true, staffUser: { select: { firstName: true, lastName: true } } } }, loginLog: { select: { ip_address: true, device_os: true, browser_name: true, browser_version: true } } } }),
+      prisma.staffSession.count({ where }),
+    ]);
+    return { data, meta: { total, page: query.page, limit: query.limit } };
+  }
+  async revokeSession(actorId: string, sessionId: string) {
+    return prisma.$transaction(async (tx) => {
+      const session = await tx.staffSession.findFirst({ where: { id: sessionId, is_active: true }, select: { id: true, account_id: true } });
+      if (!session) throw new NotFoundException('STAFF_SESSION_NOT_FOUND');
+      await tx.staffSession.update({ where: { id: session.id }, data: { is_active: false } });
+      await tx.staffAuditLog.create({ data: { actor_account_id: actorId, target_account_id: session.account_id, action: StaffAuditAction.SESSION_REVOKED } });
+      return { revokedCount: 1, revokedCurrentSession: session.account_id === actorId };
+    });
+  }
+  async revokeAccountSessions(actorId: string, accountId: string) {
+    return prisma.$transaction(async (tx) => {
+      const account = await tx.staffAccount.findUnique({ where: { id: accountId }, select: { id: true } });
+      if (!account) throw new NotFoundException('STAFF_ACCOUNT_NOT_FOUND');
+      const result = await tx.staffSession.updateMany({ where: { account_id: accountId, is_active: true }, data: { is_active: false } });
+      await tx.staffAuditLog.create({ data: { actor_account_id: actorId, target_account_id: accountId, action: StaffAuditAction.ALL_SESSIONS_REVOKED } });
+      return { revokedCount: result.count, revokedCurrentSession: accountId === actorId };
+    });
+  }
+  async listAuditLogs(query: StaffAuditQueryDto) {
+    const where = { ...(query.actorId ? { actor_account_id: query.actorId } : {}), ...(query.targetId ? { target_account_id: query.targetId } : {}), ...(query.action ? { action: query.action as StaffAuditAction } : {}) };
+    const [data, total] = await Promise.all([prisma.staffAuditLog.findMany({ where, skip: (query.page - 1) * query.limit, take: query.limit, orderBy: { created_at: 'desc' }, select: { id: true, action: true, created_at: true, ip_address: true, user_agent: true, actor: { select: { email: true } }, target: { select: { email: true } } } }), prisma.staffAuditLog.count({ where })]);
+    return { data, meta: { total, page: query.page, limit: query.limit } };
+  }
+}

@@ -1,0 +1,13 @@
+[
+  {
+    "passengerName": "María González",
+    "pickup": "Avenida Principal 123",
+    "destination": "Centro Comercial Plaza",
+    "fare": "150",
+    "time": "15 min",
+    "distance": "4.2 km",
+    "rating": 4.9,
+    "paymentMethod": "Efectivo",
+    "estimatedArrival": "2 min"
+  }
+]

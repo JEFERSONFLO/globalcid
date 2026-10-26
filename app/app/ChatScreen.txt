@@ -1,0 +1,397 @@
+/* import Header from '@/components/Header';
+import HeaderNoti from '@/components/HeaderNoti';
+import {
+    Ionicons
+} from '@expo/vector-icons';
+import { useLocalSearchParams } from 'expo-router';
+import React, { useRef, useState } from 'react';
+import {
+    Alert,
+    Animated,
+    Dimensions,
+    KeyboardAvoidingView,
+    Linking,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TextInput,
+    TouchableOpacity,
+    View
+} from 'react-native'; */
+
+/* const { width, height } = Dimensions.get('window');
+
+const ChatScreen = () => {
+    const { chatId, clientName, rating } = useLocalSearchParams();
+
+    const client = {
+        id: chatId || '1',
+        name: clientName || 'Cliente',
+        rating: rating || '4.5',
+        avatar: null,
+        tripInfo: {
+            origin: 'Av. Principal 123',
+            destination: 'Centro Comercial Solaris',
+            date: '15 Jun 2023',
+            time: '10:30 AM',
+            passengers: 2,
+            payment: 'Efectivo',
+            price: '$25.000',
+            distance: '12 km',
+            estimatedTime: '25 min'
+        }
+    };
+
+    const [messages, setMessages] = useState([
+        { id: '1', text: 'Hola, ¿ya está en camino?', time: '10:15 AM', sent: false },
+        { id: '2', text: 'Sí, llegaré en aproximadamente 5 minutos', time: '10:16 AM', sent: true },
+        { id: '3', text: 'Perfecto, los estaré esperando en la entrada', time: '10:17 AM', sent: false },
+        { id: '4', text: '¿Necesitan ayuda con el equipaje?', time: '10:18 AM', sent: true },
+        { id: '5', text: 'Sí, por favor. Tenemos 2 maletas medianas', time: '10:19 AM', sent: false },
+    ]);
+
+    const [newMessage, setNewMessage] = useState('');
+    const [showTripInfo, setShowTripInfo] = useState(false);
+    const [showOptions, setShowOptions] = useState(false);
+    const scrollViewRef = useRef<any>('');
+    const slideAnim = useRef(new Animated.Value(0)).current;
+
+    const toggleTripInfo = () => setShowTripInfo(!showTripInfo);
+
+    const toggleOptions = () => {
+        Animated.timing(slideAnim, {
+            toValue: showOptions ? 0 : 1,
+            duration: 300,
+            useNativeDriver: true,
+        }).start();
+        setShowOptions(!showOptions);
+    };
+
+    const sendMessage = () => {
+        if (newMessage.trim() === '') return;
+
+        const newMsg = {
+            id: Date.now().toString(),
+            text: newMessage,
+            time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            sent: true
+        };
+
+        setMessages([...messages, newMsg]);
+        setNewMessage('');
+        setTimeout(() => {
+            scrollViewRef.current?.scrollToEnd({ animated: true });
+        }, 100);
+    };
+
+    const handleCall = () => {
+        Alert.alert('Llamar al cliente', `¿Deseas llamar a ${client.name}?`);
+        toggleOptions();
+    };
+
+    const translateY = slideAnim.interpolate({
+        inputRange: [0, 1],
+        outputRange: [100, 0]
+    });
+ */
+/* return (
+    <KeyboardAvoidingView
+        style={styles.container}
+
+
+    >
+        <HeaderNoti
+            title="Chat Juan"
+            showNotificationIcon
+            notificationIconName="call"
+            onNotificationPress={() => {
+                Linking.openURL('tel:+51987654321');
+            }}
+        />
+
+
+
+        <ScrollView
+            ref={scrollViewRef}
+            style={styles.messagesContainer}
+            contentContainerStyle={styles.messagesContent}
+            onContentSizeChange={() => scrollViewRef.current.scrollToEnd({ animated: true })}
+        >
+            {messages.map((message) => (
+                <View
+                    key={message.id}
+                    style={[
+                        styles.messageBubble,
+                        message.sent ? styles.sentMessage : styles.receivedMessage
+                    ]}
+                >
+                    <Text style={styles.messageText}>{message.text}</Text>
+                    <Text style={styles.messageTime}>{message.time}</Text>
+                </View>
+            ))}
+        </ScrollView>
+
+
+        <View style={styles.inputContainer}>
+            <TextInput
+                style={styles.messageInput}
+                placeholder="Escribe un mensaje..."
+                value={newMessage}
+                onChangeText={setNewMessage}
+                onSubmitEditing={sendMessage}
+            />
+            <TouchableOpacity style={styles.sendButton} onPress={sendMessage}>
+                <Ionicons name="send" size={24} color="#000" />
+            </TouchableOpacity>
+        </View>
+    </KeyboardAvoidingView>
+);
+}; */
+/* 
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#f8f8f8',
+    },
+    headerTitle: {
+        alignItems: 'center',
+    },
+    headerName: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#000',
+    },
+    headerRating: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 2,
+    },
+    ratingText: {
+        fontSize: 12,
+        color: '#000',
+        marginLeft: 4,
+    },
+    headerIcon: {
+        marginRight: 15,
+    },
+    tripInfoContainer: {
+        backgroundColor: '#fff',
+        padding: 15,
+        borderBottomWidth: 1,
+        borderBottomColor: '#e8e8e8',
+    },
+    tripInfoHeader: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 10,
+    },
+    tripInfoTitle: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#000',
+    },
+    tripDetailRow: {
+        flexDirection: 'row',
+        marginBottom: 15,
+    },
+    tripDetailItem: {
+        flex: 1,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    tripDetailText: {
+        fontSize: 14,
+        color: '#666',
+        marginLeft: 8,
+        flexShrink: 1,
+    },
+    separator: {
+        width: 1,
+        backgroundColor: '#e8e8e8',
+        marginHorizontal: 10,
+    },
+    tripMeta: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        marginBottom: 15,
+    },
+    metaItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    metaText: {
+        fontSize: 12,
+        color: '#666',
+        marginLeft: 5,
+    },
+    tripFooter: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+    },
+    priceContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    priceText: {
+        fontSize: 16,
+        fontWeight: '700',
+        color: '#000',
+        marginLeft: 8,
+    },
+    distanceContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    distanceText: {
+        fontSize: 12,
+        color: '#666',
+        marginLeft: 5,
+    },
+    messagesContainer: {
+        flex: 1,
+    },
+    messagesContent: {
+        paddingHorizontal: 15,
+        paddingTop: 15,
+        paddingBottom: 80
+    },
+    messageBubble: {
+        maxWidth: '80%',
+        padding: 12,
+        borderRadius: 12,
+        marginBottom: 16,
+    },
+    sentMessage: {
+        alignSelf: 'flex-end',
+        backgroundColor: '#e8f5e9',
+        borderTopRightRadius: 0,
+    },
+    receivedMessage: {
+        alignSelf: 'flex-start',
+        backgroundColor: '#fff',
+        borderTopLeftRadius: 0,
+    },
+    messageText: {
+        fontSize: 15,
+        color: '#000',
+    },
+    messageTime: {
+        fontSize: 10,
+        color: '#666',
+        marginTop: 5,
+        alignSelf: 'flex-end',
+    },
+    optionsContainer: {
+        position: 'absolute',
+        bottom: 70,
+        left: 0,
+        right: 0,
+        backgroundColor: '#fff',
+        padding: 15,
+        borderTopWidth: 1,
+        borderTopColor: '#e8e8e8',
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: -2 },
+        shadowOpacity: 0.1,
+        shadowRadius: 4,
+        elevation: 5,
+    },
+    optionButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 12,
+        borderBottomWidth: 1,
+        borderBottomColor: '#f0f0f0',
+    },
+    optionText: {
+        fontSize: 15,
+        color: '#000',
+        marginLeft: 15,
+    },
+    inputContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 10,
+        backgroundColor: '#fff',
+        borderTopWidth: 1,
+        borderTopColor: '#e8e8e8',
+    },
+    attachmentButton: {
+        padding: 8,
+        marginRight: 10,
+    },
+    messageInput: {
+        flex: 1,
+        backgroundColor: '#f0f0f0',
+        borderRadius: 20,
+        paddingHorizontal: 15,
+        paddingVertical: 10,
+        fontSize: 15,
+        maxHeight: 100,
+        color: 'black'
+    },
+    sendButton: {
+        padding: 8,
+        marginLeft: 10,
+    },
+});
+
+export default ChatScreen;
+
+ */
+
+{
+  /* Información del viaje desplegable */
+}
+{
+  /*  {showTripInfo && (
+                <View style={styles.tripInfoContainer}>
+                    <View style={styles.tripInfoHeader}>
+                        <Text style={styles.tripInfoTitle}>Detalles del Viaje</Text>
+                        <TouchableOpacity onPress={toggleTripInfo}>
+                            <Ionicons name="chevron-up" size={24} color="#000" />
+                        </TouchableOpacity>
+                    </View>
+
+                    <View style={styles.tripDetailRow}>
+                        <View style={styles.tripDetailItem}>
+                            <MaterialIcons name="location-on" size={20} color="#666" />
+                            <Text style={styles.tripDetailText}>{client.tripInfo.origin}</Text>
+                        </View>
+                        <View style={styles.separator} />
+                        <View style={styles.tripDetailItem}>
+                            <MaterialIcons name="location-searching" size={20} color="#666" />
+                            <Text style={styles.tripDetailText}>{client.tripInfo.destination}</Text>
+                        </View>
+                    </View>
+
+                    <View style={styles.tripMeta}>
+                        <View style={styles.metaItem}>
+                            <Ionicons name="calendar" size={16} color="#666" />
+                            <Text style={styles.metaText}>{client.tripInfo.date}</Text>
+                        </View>
+                        <View style={styles.metaItem}>
+                            <Ionicons name="time" size={16} color="#666" />
+                            <Text style={styles.metaText}>{client.tripInfo.time}</Text>
+                        </View>
+                        <View style={styles.metaItem}>
+                            <Ionicons name="people" size={16} color="#666" />
+                            <Text style={styles.metaText}>{client.tripInfo.passengers} pasajeros</Text>
+                        </View>
+                    </View>
+
+                    <View style={styles.tripFooter}>
+                        <View style={styles.priceContainer}>
+                            <FontAwesome name="money" size={16} color="#666" />
+                            <Text style={styles.priceText}>{client.tripInfo.price}</Text>
+                        </View>
+                        <View style={styles.distanceContainer}>
+                            <MaterialCommunityIcons name="map-marker-distance" size={16} color="#666" />
+                            <Text style={styles.distanceText}>{client.tripInfo.distance} • {client.tripInfo.estimatedTime}</Text>
+                        </View>
+                    </View>
+                </View>
+            )} */
+}

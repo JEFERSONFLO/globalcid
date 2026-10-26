@@ -1,0 +1,1208 @@
+import * as fabric from "fabric";
+import { useEffect, useRef, useState } from "react";
+import DriverSvgComponent from "../../svgs/driver/driver.component";
+import SeatSvgComponent from "../../svgs/seat/seat.component";
+import MarcoSvgComponent from "../../svgs/marco/marco.component";
+
+// SOLO LOS TIPOS QUE VAMOS A USAR
+type LayoutItemType = "seat" | "driver" | "marco";
+
+// TIPOS PARA LOS DATOS DEL LAYOUT
+type LayoutData = {
+    tipoVehiculo: string;
+    cantidadAsientos: number;
+    totalPisos: number;
+    pisoActual: number;
+    nombre: string;
+};
+
+// INTERFAZ PARA EL PORTAPAPELES
+interface ClipboardItem {
+    type: 'fabric-object';
+    objects: any[]; // Datos serializados completos
+    seatCounters?: Map<string, number>; // Contadores de asientos por marco
+    globalSeatCounter?: number; // Contador global al momento de copiar
+}
+
+export default function SeatLayoutEditor() {
+    const canvasRef = useRef<HTMLCanvasElement | null>(null);
+    const fabricRef = useRef<fabric.Canvas | null>(null);
+    const dragTypeRef = useRef<LayoutItemType | null>(null);
+
+    // CONTADOR GLOBAL DE ASIENTOS
+    const seatCounterRef = useRef<number>(0);
+
+    // MAPA PARA LLEVAR EL CONTEO DE ASIENTOS POR MARCO
+    const marcoSeatCounters = useRef<Map<fabric.Group, number>>(new Map());
+
+    // ESTADOS PARA EL MODAL Y DATOS DEL LAYOUT
+    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [layoutData, setLayoutData] = useState<LayoutData>({
+        tipoVehiculo: "",
+        cantidadAsientos: 0,
+        totalPisos: 0,
+        pisoActual: 1,
+        nombre: "",
+    });
+
+    // Cache para SVGs cargados
+    const [svgsLoaded, setSvgsLoaded] = useState(false);
+    const seatSvgGroup = useRef<fabric.Group | null>(null);
+    const driverSvgGroup = useRef<fabric.Group | null>(null);
+    const marcoSvgGroup = useRef<fabric.Group | null>(null);
+
+    // =============================
+    // COPIAR Y PEGAR - VERSIÓN COMPLETA
+    // =============================
+    const clipboardRef = useRef<ClipboardItem | null>(null);
+
+    // Función para serializar COMPLETAMENTE un objeto de Fabric
+    function serializeFabricObject(obj: fabric.Object): any {
+        const serialized: any = {
+            type: obj.type,
+            left: obj.left,
+            top: obj.top,
+            scaleX: obj.scaleX,
+            scaleY: obj.scaleY,
+            angle: obj.angle,
+            name: (obj as any).name,
+            width: (obj as any).width,
+            height: (obj as any).height,
+            fill: (obj as any).fill,
+            stroke: (obj as any).stroke,
+            strokeWidth: (obj as any).strokeWidth,
+            rx: (obj as any).rx,
+            ry: (obj as any).ry,
+            radius: (obj as any).radius,
+            path: (obj as any).path ? JSON.parse(JSON.stringify((obj as any).path)) : null,
+            hasControls: (obj as any).hasControls,
+            hasBorders: (obj as any).hasBorders,
+            cornerColor: (obj as any).cornerColor,
+            cornerSize: (obj as any).cornerSize,
+            borderColor: (obj as any).borderColor,
+            selectable: (obj as any).selectable,
+            evented: (obj as any).evented,
+        };
+
+        // Si es un grupo, serializar todos sus hijos recursivamente
+        if (obj.type === 'group' && (obj as fabric.Group).getObjects) {
+            serialized.objects = (obj as fabric.Group).getObjects().map(child =>
+                serializeFabricObject(child)
+            );
+        }
+
+        return serialized;
+    }
+
+    // Función para deserializar y recrear EXACTAMENTE un objeto de Fabric
+    async function deserializeFabricObject(data: any): Promise<fabric.Object | null> {
+        if (!data) return null;
+
+        // Si es un grupo, recrear todos sus hijos primero
+        if (data.type === 'group') {
+            const childPromises = (data.objects || []).map(async (childData: any) => {
+                return await deserializeFabricObject(childData);
+            });
+
+            const children = (await Promise.all(childPromises)).filter(Boolean) as fabric.Object[];
+
+            // Crear el grupo con todos sus hijos y propiedades exactas
+            const group = new fabric.Group(children, {
+                left: data.left,
+                top: data.top,
+                scaleX: data.scaleX,
+                scaleY: data.scaleY,
+                angle: data.angle,
+                name: data.name,
+                hasControls: data.hasControls,
+                hasBorders: data.hasBorders,
+                cornerColor: data.cornerColor,
+                cornerSize: data.cornerSize,
+                borderColor: data.borderColor,
+                selectable: data.selectable,
+                evented: data.evented,
+            });
+
+            return group;
+        }
+
+        // Recrear objetos individuales según su tipo
+        if (data.type === 'rect') {
+            return new fabric.Rect({
+                left: data.left || 0,
+                top: data.top || 0,
+                width: data.width || 0,
+                height: data.height || 0,
+                fill: data.fill || '#000',
+                stroke: data.stroke,
+                strokeWidth: data.strokeWidth,
+                rx: data.rx,
+                ry: data.ry,
+                scaleX: data.scaleX,
+                scaleY: data.scaleY,
+                angle: data.angle,
+            });
+        }
+
+        if (data.type === 'circle') {
+            return new fabric.Circle({
+                left: data.left || 0,
+                top: data.top || 0,
+                radius: data.radius || 0,
+                fill: data.fill || '#000',
+                stroke: data.stroke,
+                strokeWidth: data.strokeWidth,
+                scaleX: data.scaleX,
+                scaleY: data.scaleY,
+                angle: data.angle,
+            });
+        }
+
+        if (data.type === 'path') {
+            return new fabric.Path(data.path || [], {
+                left: data.left || 0,
+                top: data.top || 0,
+                fill: data.fill || '#000',
+                stroke: data.stroke,
+                strokeWidth: data.strokeWidth,
+                scaleX: data.scaleX,
+                scaleY: data.scaleY,
+                angle: data.angle,
+            });
+        }
+
+        return null;
+    }
+
+    function copySelected() {
+        const canvas = fabricRef.current;
+        if (!canvas) return;
+
+        const activeObject = canvas.getActiveObject();
+        if (!activeObject) {
+            console.log("📋 No hay elemento seleccionado para copiar");
+            return;
+        }
+
+        // Serializar el objeto seleccionado COMPLETAMENTE
+        const serializedObject = serializeFabricObject(activeObject);
+
+        // Guardar también los contadores de asientos para este objeto y sus hijos
+        const seatCounters = new Map<string, number>();
+
+        // Función recursiva para recolectar contadores de asientos
+        function collectSeatCounters(obj: fabric.Object) {
+            if (obj instanceof fabric.Group) {
+                // Si es un marco, guardar su contador
+                if (marcoSeatCounters.current.has(obj)) {
+                    const counter = marcoSeatCounters.current.get(obj) || 0;
+                    // Usar una clave única basada en la posición para identificar el marco
+                    const key = `${obj.left}-${obj.top}-${obj.width}-${obj.height}`;
+                    seatCounters.set(key, counter);
+                }
+
+                // Recolectar contadores de hijos
+                obj.getObjects().forEach(child => collectSeatCounters(child));
+            }
+        }
+
+        collectSeatCounters(activeObject);
+
+        // Guardar en el portapapeles
+        clipboardRef.current = {
+            type: 'fabric-object',
+            objects: [serializedObject],
+            seatCounters: seatCounters,
+            globalSeatCounter: seatCounterRef.current,
+        };
+
+        console.log("📋 Elemento copiado EXACTAMENTE:", {
+            type: activeObject.type,
+            name: (activeObject as any).name,
+            position: { left: activeObject.left, top: activeObject.top },
+            scale: { x: activeObject.scaleX, y: activeObject.scaleY },
+            children: activeObject.type === 'group' ? (activeObject as fabric.Group).getObjects().length : 0
+        });
+    }
+
+    async function pasteClipboard() {
+        const canvas = fabricRef.current;
+        if (!canvas || !clipboardRef.current) {
+            console.log("📋 No hay elemento en el portapapeles");
+            return;
+        }
+
+        const clipboard = clipboardRef.current;
+
+        // Deserializar y recrear CADA objeto exactamente como era
+        for (const serializedObj of clipboard.objects) {
+            const newObj = await deserializeFabricObject(serializedObj);
+
+            if (newObj) {
+                // Desplazar ligeramente para que no se superponga exactamente
+                newObj.set({
+                    left: (newObj.left || 0) + 30,
+                    top: (newObj.top || 0) + 30,
+                });
+
+                // Si es un asiento, asignarle un NUEVO nombre único
+                if (newObj instanceof fabric.Group && (newObj as any).name?.startsWith('seat-')) {
+                    seatCounterRef.current += 1;
+                    (newObj as any).name = `seat-${seatCounterRef.current}`;
+                    console.log(`🪑 Asiento pegado con nuevo nombre: seat-${seatCounterRef.current}`);
+                }
+
+                // Si es un marco, restaurar su contador de asientos
+                if (newObj instanceof fabric.Group && clipboard.seatCounters) {
+                    const key = `${serializedObj.left}-${serializedObj.top}-${serializedObj.width}-${serializedObj.height}`;
+                    const savedCounter = clipboard.seatCounters.get(key);
+
+                    if (savedCounter !== undefined) {
+                        // Actualizar contador para el nuevo marco
+                        const newCounter = savedCounter;
+                        marcoSeatCounters.current.set(newObj, newCounter);
+
+                        // También actualizar los nombres de los asientos dentro del marco
+                        const seatObjects = newObj.getObjects().filter(obj =>
+                            obj instanceof fabric.Group && (obj as any).name?.startsWith('seat-')
+                        );
+
+                        seatObjects.forEach((seat, index) => {
+                            seatCounterRef.current += 1;
+                            (seat as any).name = `seat-${seatCounterRef.current}`;
+                        });
+
+                        console.log(`📦 Marco pegado con ${newCounter} asientos`);
+                    } else {
+                        // Marco vacío
+                        marcoSeatCounters.current.set(newObj, 0);
+                    }
+                }
+
+                canvas.add(newObj);
+                canvas.setActiveObject(newObj);
+            }
+        }
+
+        canvas.requestRenderAll();
+        console.log("📋 Elemento pegado EXACTAMENTE con desplazamiento +30, +30");
+    }
+
+    // =============================
+    // CONVERTIR COMPONENTES REACT A FABRIC
+    // =============================
+    useEffect(() => {
+        convertReactComponentsToFabric();
+    }, []);
+
+    async function convertReactComponentsToFabric() {
+        try {
+            // Crear contenedores temporales
+            const seatContainer = document.createElement('div');
+            const driverContainer = document.createElement('div');
+            const marcoContainer = document.createElement('div');
+
+            seatContainer.style.position = 'absolute';
+            seatContainer.style.left = '-9999px';
+            driverContainer.style.position = 'absolute';
+            driverContainer.style.left = '-9999px';
+            marcoContainer.style.position = 'absolute';
+            marcoContainer.style.left = '-9999px';
+
+            document.body.appendChild(seatContainer);
+            document.body.appendChild(driverContainer);
+            document.body.appendChild(marcoContainer);
+
+            // Renderizar componentes
+            const ReactDOM = await import('react-dom/client');
+
+            const seatRoot = ReactDOM.createRoot(seatContainer);
+            seatRoot.render(<SeatSvgComponent width={11} height={9} fill="white" />);
+
+            const driverRoot = ReactDOM.createRoot(driverContainer);
+            driverRoot.render(<DriverSvgComponent width={14} height={14} fill="white" />);
+
+            const marcoRoot = ReactDOM.createRoot(marcoContainer);
+            marcoRoot.render(<MarcoSvgComponent width={69} height={96} fill="#D9D9D9" />);
+
+            // Esperar a que se rendericen
+            await new Promise(resolve => setTimeout(resolve, 100));
+
+            // Obtener strings SVG
+            const seatSvgElement = seatContainer.querySelector('svg');
+            const driverSvgElement = driverContainer.querySelector('svg');
+            const marcoalSvgElement = marcoContainer.querySelector('svg');
+
+            if (seatSvgElement && driverSvgElement && marcoalSvgElement) {
+                const serializer = new XMLSerializer();
+                const seatSvgString = serializer.serializeToString(seatSvgElement);
+                const driverSvgString = serializer.serializeToString(driverSvgElement);
+                const marcoSvgString = serializer.serializeToString(marcoalSvgElement);
+
+                // Cargar en Fabric
+                const seatResult = await fabric.loadSVGFromString(seatSvgString);
+                const seatGroup = new fabric.Group(seatResult.objects, {
+                    selectable: false,
+                    evented: false,
+                });
+                seatSvgGroup.current = seatGroup;
+
+                const driverResult = await fabric.loadSVGFromString(driverSvgString);
+                const driverGroup = new fabric.Group(driverResult.objects, {
+                    selectable: false,
+                    evented: false,
+                });
+                driverSvgGroup.current = driverGroup;
+
+                const marcoResult = await fabric.loadSVGFromString(marcoSvgString);
+                const marcoGroup = new fabric.Group(marcoResult.objects, {
+                    selectable: true,
+                    evented: true,
+                });
+                marcoSvgGroup.current = marcoGroup;
+
+                setSvgsLoaded(true);
+                console.log("✅ SVGs cargados correctamente: seat, driver y marco");
+            }
+
+            // Limpiar
+            seatRoot.unmount();
+            driverRoot.unmount();
+            marcoRoot.unmount();
+            document.body.removeChild(seatContainer);
+            document.body.removeChild(driverContainer);
+            document.body.removeChild(marcoContainer);
+
+        } catch (error) {
+            console.error("❌ Error cargando SVGs:", error);
+        }
+    }
+
+    // =============================
+    // INIT CANVAS
+    // =============================
+    useEffect(() => {
+        if (!canvasRef.current) return;
+
+        const canvas = new fabric.Canvas(canvasRef.current, {
+            width: 900,
+            height: 600,
+            backgroundColor: "#f1f5f9",
+            selection: true,
+        });
+
+        fabricRef.current = canvas;
+
+        const handleKey = (e: KeyboardEvent) => {
+            const activeObject = canvas.getActiveObject();
+
+            if (e.key === "Delete" || e.key === "Supr") {
+                if (activeObject) {
+                    // Si es un marco, limpiar su contador
+                    if (activeObject instanceof fabric.Group && marcoSeatCounters.current.has(activeObject)) {
+                        marcoSeatCounters.current.delete(activeObject);
+                    }
+                    canvas.remove(activeObject);
+                }
+            }
+
+            // COPIAR: Ctrl+C o Cmd+C
+            if ((e.ctrlKey || e.metaKey) && e.key === 'c') {
+                e.preventDefault();
+                copySelected();
+            }
+
+            // PEGAR: Ctrl+V o Cmd+V
+            if ((e.ctrlKey || e.metaKey) && e.key === 'v') {
+                e.preventDefault();
+                pasteClipboard();
+            }
+        };
+
+        window.addEventListener("keydown", handleKey);
+
+        return () => {
+            window.removeEventListener("keydown", handleKey);
+            canvas.dispose();
+        };
+    }, []);
+
+    // =============================
+    // ADD ITEM - MARCO
+    // =============================
+    function addMarco(left: number, top: number) {
+        const canvas = fabricRef.current;
+        if (!canvas || !marcoSvgGroup.current) return;
+
+        const originalObjects = marcoSvgGroup.current.getObjects();
+        const newObjects = originalObjects.map(obj => {
+            if (obj instanceof fabric.Rect) {
+                return new fabric.Rect({
+                    left: obj.left,
+                    top: obj.top,
+                    width: obj.width,
+                    height: obj.height,
+                    fill: "#D9D9D9",
+                    rx: obj.rx || 10,
+                    ry: obj.ry || 10,
+                    stroke: obj.stroke,
+                    strokeWidth: obj.strokeWidth,
+                });
+            }
+            return obj.clone();
+        });
+
+        const marcoIcon = new fabric.Group(newObjects, {
+            left,
+            top,
+            scaleX: 1.2,
+            scaleY: 1.2,
+            selectable: true,
+            evented: true,
+            hasControls: true,
+            hasBorders: true,
+            cornerColor: '#3b82f6',
+            cornerSize: 8,
+            borderColor: '#3b82f6',
+        });
+
+        // Inicializar contador de asientos para este marco
+        marcoSeatCounters.current.set(marcoIcon, 0);
+
+        canvas.add(marcoIcon);
+        canvas.setActiveObject(marcoIcon);
+        canvas.requestRenderAll();
+    }
+
+    // =============================
+    // ADD ITEM - SEAT DENTRO DEL MARCO
+    // =============================
+    function addSeatInMarco(marcoGroup: fabric.Group, left: number, top: number) {
+        if (!seatSvgGroup.current) return;
+
+        // Obtener y incrementar el contador para este marco
+        let seatNumber = marcoSeatCounters.current.get(marcoGroup) || 0;
+        seatNumber += 1;
+        marcoSeatCounters.current.set(marcoGroup, seatNumber);
+
+        // También incrementar el contador global
+        seatCounterRef.current += 1;
+
+        const originalObjects = seatSvgGroup.current.getObjects();
+        const newObjects = originalObjects.map(obj => {
+            if (obj instanceof fabric.Rect) {
+                return new fabric.Rect({
+                    left: obj.left,
+                    top: obj.top,
+                    width: obj.width,
+                    height: obj.height,
+                    fill: "#2563eb",
+                    rx: obj.rx,
+                    ry: obj.ry,
+                    stroke: obj.stroke,
+                    strokeWidth: obj.strokeWidth,
+                });
+            }
+            if (obj instanceof fabric.Circle) {
+                return new fabric.Circle({
+                    left: obj.left,
+                    top: obj.top,
+                    radius: obj.radius,
+                    fill: "#2563eb",
+                    stroke: obj.stroke,
+                    strokeWidth: obj.strokeWidth,
+                });
+            }
+            if (obj instanceof fabric.Path) {
+                return new fabric.Path(obj.path, {
+                    left: obj.left,
+                    top: obj.top,
+                    fill: "#2563eb",
+                    stroke: obj.stroke,
+                    strokeWidth: obj.strokeWidth,
+                    scaleX: obj.scaleX,
+                    scaleY: obj.scaleY,
+                });
+            }
+            return obj.clone();
+        });
+
+        // Crear el grupo del asiento con su nombre único
+        const seatIcon = new fabric.Group(newObjects, {
+            left,
+            top,
+            scaleX: 1.8,
+            scaleY: 1.8,
+            selectable: true,
+            evented: true,
+            name: `seat-${seatCounterRef.current}`,
+        });
+
+        console.log(`✅ Asiento creado: seat-${seatCounterRef.current} (Piso ${layoutData.pisoActual}, Marco #${seatNumber})`);
+
+        // Agregar el asiento al marco
+        const marcoObjects = marcoGroup.getObjects();
+        marcoGroup.remove(...marcoObjects);
+        marcoGroup.addWithUpdate(seatIcon, ...marcoObjects);
+
+        canvas?.requestRenderAll();
+    }
+
+    // =============================
+    // ADD ITEM - DRIVER DENTRO DEL MARCO
+    // =============================
+    function addDriverInMarco(marcoGroup: fabric.Group, left: number, top: number) {
+        if (!driverSvgGroup.current) return;
+
+        const originalObjects = driverSvgGroup.current.getObjects();
+        const newObjects = originalObjects.map(obj => {
+            if (obj instanceof fabric.Rect) {
+                return new fabric.Rect({
+                    left: obj.left,
+                    top: obj.top,
+                    width: obj.width,
+                    height: obj.height,
+                    fill: "#dc2626",
+                    rx: obj.rx,
+                    ry: obj.ry,
+                    stroke: obj.stroke,
+                    strokeWidth: obj.strokeWidth,
+                });
+            }
+            if (obj instanceof fabric.Circle) {
+                return new fabric.Circle({
+                    left: obj.left,
+                    top: obj.top,
+                    radius: obj.radius,
+                    fill: "#dc2626",
+                    stroke: obj.stroke,
+                    strokeWidth: obj.strokeWidth,
+                });
+            }
+            if (obj instanceof fabric.Path) {
+                return new fabric.Path(obj.path, {
+                    left: obj.left,
+                    top: obj.top,
+                    fill: "#dc2626",
+                    stroke: obj.stroke,
+                    strokeWidth: obj.strokeWidth,
+                    scaleX: obj.scaleX,
+                    scaleY: obj.scaleY,
+                });
+            }
+            return obj.clone();
+        });
+
+        const driverIcon = new fabric.Group(newObjects, {
+            left,
+            top,
+            scaleX: 1.6,
+            scaleY: 1.6,
+            selectable: true,
+            evented: true,
+            name: "driver",
+        });
+
+        // Agregar el driver al marco
+        const marcoObjects = marcoGroup.getObjects();
+        marcoGroup.remove(...marcoObjects);
+        marcoGroup.addWithUpdate(driverIcon, ...marcoObjects);
+
+        canvas?.requestRenderAll();
+    }
+
+    // =============================
+    // ADD ITEM - SOLO SEAT O DRIVER (SIN MARCO)
+    // =============================
+    function addItemAt(type: LayoutItemType, left: number, top: number) {
+        const canvas = fabricRef.current;
+        if (!canvas) return;
+
+        if (type === "marco") {
+            addMarco(left, top);
+            return;
+        }
+
+        // Verificar si hay un marco seleccionado
+        const activeObject = canvas.getActiveObject();
+
+        if (activeObject && activeObject.type === 'group' && marcoSeatCounters.current.has(activeObject as fabric.Group)) {
+            // Si hay un marco seleccionado, agregar dentro del marco
+            if (type === "seat") {
+                addSeatInMarco(activeObject as fabric.Group, 20, 30);
+            } else if (type === "driver") {
+                addDriverInMarco(activeObject as fabric.Group, 25, 35);
+            }
+        } else {
+            // Si no hay marco seleccionado, crear elemento suelto
+            const objects: fabric.Object[] = [];
+
+            if (type === "seat" && seatSvgGroup.current) {
+                // Incrementar contador global para asientos sueltos
+                seatCounterRef.current += 1;
+
+                const originalObjects = seatSvgGroup.current.getObjects();
+                const newObjects = originalObjects.map(obj => {
+                    if (obj instanceof fabric.Rect) {
+                        return new fabric.Rect({
+                            left: obj.left,
+                            top: obj.top,
+                            width: obj.width,
+                            height: obj.height,
+                            fill: "#2563eb",
+                            rx: obj.rx,
+                            ry: obj.ry,
+                            stroke: obj.stroke,
+                            strokeWidth: obj.strokeWidth,
+                        });
+                    }
+                    if (obj instanceof fabric.Circle) {
+                        return new fabric.Circle({
+                            left: obj.left,
+                            top: obj.top,
+                            radius: obj.radius,
+                            fill: "#2563eb",
+                            stroke: obj.stroke,
+                            strokeWidth: obj.strokeWidth,
+                        });
+                    }
+                    if (obj instanceof fabric.Path) {
+                        return new fabric.Path(obj.path, {
+                            left: obj.left,
+                            top: obj.top,
+                            fill: "#2563eb",
+                            stroke: obj.stroke,
+                            strokeWidth: obj.strokeWidth,
+                            scaleX: obj.scaleX,
+                            scaleY: obj.scaleY,
+                        });
+                    }
+                    return obj.clone();
+                });
+
+                const seatIcon = new fabric.Group(newObjects, {
+                    left: 0,
+                    top: 0,
+                    scaleX: 2.5,
+                    scaleY: 2.5,
+                    selectable: true,
+                    evented: true,
+                    name: `seat-${seatCounterRef.current}`,
+                });
+                objects.push(seatIcon);
+
+                console.log(`✅ Asiento creado: seat-${seatCounterRef.current} (Suelto, Piso ${layoutData.pisoActual})`);
+            }
+
+            if (type === "driver" && driverSvgGroup.current) {
+                const originalObjects = driverSvgGroup.current.getObjects();
+                const newObjects = originalObjects.map(obj => {
+                    if (obj instanceof fabric.Rect) {
+                        return new fabric.Rect({
+                            left: obj.left,
+                            top: obj.top,
+                            width: obj.width,
+                            height: obj.height,
+                            fill: "#dc2626",
+                            rx: obj.rx,
+                            ry: obj.ry,
+                            stroke: obj.stroke,
+                            strokeWidth: obj.strokeWidth,
+                        });
+                    }
+                    if (obj instanceof fabric.Circle) {
+                        return new fabric.Circle({
+                            left: obj.left,
+                            top: obj.top,
+                            radius: obj.radius,
+                            fill: "#dc2626",
+                            stroke: obj.stroke,
+                            strokeWidth: obj.strokeWidth,
+                        });
+                    }
+                    if (obj instanceof fabric.Path) {
+                        return new fabric.Path(obj.path, {
+                            left: obj.left,
+                            top: obj.top,
+                            fill: "#dc2626",
+                            stroke: obj.stroke,
+                            strokeWidth: obj.strokeWidth,
+                            scaleX: obj.scaleX,
+                            scaleY: obj.scaleY,
+                        });
+                    }
+                    return obj.clone();
+                });
+
+                const driverIcon = new fabric.Group(newObjects, {
+                    left: 0,
+                    top: 0,
+                    scaleX: 2.2,
+                    scaleY: 2.2,
+                    selectable: true,
+                    evented: true,
+                    name: "driver",
+                });
+                objects.push(driverIcon);
+            }
+
+            const group = new fabric.Group(objects, {
+                left,
+                top,
+                hasControls: true,
+                hasBorders: true,
+                selectable: true,
+                cornerColor: '#3b82f6',
+                cornerSize: 8,
+                borderColor: '#3b82f6',
+            });
+
+            canvas.add(group);
+            canvas.setActiveObject(group);
+        }
+
+        canvas.requestRenderAll();
+    }
+
+    // =============================
+    // DRAG & DROP
+    // =============================
+    function handleDragStart(type: LayoutItemType) {
+        dragTypeRef.current = type;
+    }
+
+    function handleDragOver(e: React.DragEvent<HTMLDivElement>) {
+        e.preventDefault();
+    }
+
+    function handleDrop(e: React.DragEvent<HTMLDivElement>) {
+        e.preventDefault();
+        const canvas = fabricRef.current;
+        if (!canvas || !dragTypeRef.current) return;
+
+        const rect = canvas.lowerCanvasEl.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const y = e.clientY - rect.top;
+
+        addItemAt(dragTypeRef.current, x, y);
+        dragTypeRef.current = null;
+    }
+
+    // =============================
+    // EXPORT SVG
+    // =============================
+    function exportSVG() {
+        const canvas = fabricRef.current;
+        if (!canvas) return;
+
+        const svg = canvas.toSVG();
+        const cleanSvg = svg.replace(/viewBox="[^"]*"/, '');
+        const finalSvg = cleanSvg.replace('<svg ', '<svg viewBox="0 0 900 600" ');
+
+        const svgWithCorrectViewBox = finalSvg.replace(
+            'xmlns="http://www.w3.org/2000/svg"',
+            'xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"'
+        );
+
+        const blob = new Blob([svgWithCorrectViewBox], { type: "image/svg+xml" });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement("a");
+        a.href = url;
+
+        if (layoutData.nombre) {
+            a.download = `${layoutData.nombre}.svg`;
+        } else {
+            a.download = "layout.svg";
+        }
+
+        a.click();
+        URL.revokeObjectURL(url);
+
+        // Mostrar estadísticas de asientos
+        console.log("=================================");
+        console.log("📊 ESTADÍSTICAS DE ASIENTOS");
+        console.log("=================================");
+        console.log(`Total de asientos creados: ${seatCounterRef.current}`);
+        console.log(`Marcos con asientos: ${marcoSeatCounters.current.size}`);
+        marcoSeatCounters.current.forEach((count, marco) => {
+            console.log(`  • Marco en (${Math.round(marco.left || 0)}, ${Math.round(marco.top || 0)}): ${count} asientos`);
+        });
+        console.log("=================================");
+    }
+
+    // =============================
+    // GENERAR NOMBRE DEL LAYOUT POR PISO
+    // =============================
+    function generarNombreLayout(
+        tipoVehiculo: string,
+        cantidadAsientos: number,
+        pisoActual: number,
+        totalPisos: number
+    ): string {
+        if (!tipoVehiculo || cantidadAsientos <= 0) return "";
+
+        const tipoNormalizado = tipoVehiculo.toLowerCase().trim().replace(/\s+/g, '-');
+
+        if (totalPisos > 1) {
+            return `${tipoNormalizado}-${cantidadAsientos}-asientos-piso-${pisoActual}`;
+        }
+
+        return `${tipoNormalizado}-${cantidadAsientos}-asientos`;
+    }
+
+    // =============================
+    // MANEJAR DATOS DEL LAYOUT
+    // =============================
+    function handleInputChange(e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
+        const { name, value } = e.target;
+
+        setLayoutData(prev => {
+            let newData = {
+                ...prev,
+                [name]: name.includes('cantidad') || name.includes('total') || name.includes('piso')
+                    ? parseInt(value) || 0
+                    : value
+            };
+
+            if (name === 'totalPisos') {
+                const totalPisos = parseInt(value) || 0;
+                if (prev.pisoActual > totalPisos) {
+                    newData.pisoActual = totalPisos;
+                }
+                if (totalPisos === 1) {
+                    newData.pisoActual = 1;
+                }
+            }
+
+            newData.nombre = generarNombreLayout(
+                newData.tipoVehiculo,
+                newData.cantidadAsientos,
+                newData.pisoActual,
+                newData.totalPisos
+            );
+
+            return newData;
+        });
+    }
+
+    function handlePisoChange(direccion: 'anterior' | 'siguiente') {
+        setLayoutData(prev => {
+            let nuevoPiso = prev.pisoActual;
+
+            if (direccion === 'anterior' && prev.pisoActual > 1) {
+                nuevoPiso = prev.pisoActual - 1;
+            } else if (direccion === 'siguiente' && prev.pisoActual < prev.totalPisos) {
+                nuevoPiso = prev.pisoActual + 1;
+            }
+
+            if (nuevoPiso === prev.pisoActual) return prev;
+
+            const newData = {
+                ...prev,
+                pisoActual: nuevoPiso
+            };
+
+            newData.nombre = generarNombreLayout(
+                newData.tipoVehiculo,
+                newData.cantidadAsientos,
+                newData.pisoActual,
+                newData.totalPisos
+            );
+
+            return newData;
+        });
+    }
+
+    function handleSubmit(e: React.FormEvent) {
+        e.preventDefault();
+
+        if (!layoutData.tipoVehiculo) {
+            alert("⚠️ Por favor ingresa el tipo de vehículo");
+            return;
+        }
+
+        if (layoutData.cantidadAsientos <= 0) {
+            alert("⚠️ La cantidad de asientos debe ser mayor a 0");
+            return;
+        }
+
+        if (layoutData.totalPisos <= 0) {
+            alert("⚠️ El total de pisos debe ser mayor a 0");
+            return;
+        }
+
+        // Reiniciar contadores cuando se configura un nuevo layout
+        seatCounterRef.current = 0;
+        marcoSeatCounters.current.clear();
+
+        console.log("=================================");
+        console.log("📋 NUEVO LAYOUT CONFIGURADO");
+        console.log("=================================");
+        console.log("🚌 Tipo de Vehículo:", layoutData.tipoVehiculo);
+        console.log("💺 Cantidad de Asientos:", layoutData.cantidadAsientos);
+        console.log("🏢 Total de Pisos:", layoutData.totalPisos);
+        console.log("📌 Piso Actual:", layoutData.pisoActual);
+        console.log("📛 Nombre del Layout:", layoutData.nombre);
+        console.log("=================================");
+        console.log("🪑 Los asientos se nombrarán como: seat-1, seat-2, seat-3, etc.");
+        console.log("=================================");
+
+        alert(`✅ Layout configurado\n📋 Nombre: ${layoutData.nombre}\n🪑 Asientos: seat-1, seat-2, seat-3...`);
+        setIsModalOpen(false);
+    }
+
+    // =============================
+    // UI
+    // =============================
+    return (
+        <div className="flex gap-4 h-screen p-4">
+            {/* TOOLBAR */}
+            <div className="w-72 bg-white border rounded p-2 flex flex-col gap-2">
+                <div
+                    draggable
+                    onDragStart={() => handleDragStart("marco")}
+                    className="flex flex-col items-center border rounded p-2 hover:bg-slate-100 cursor-grab active:cursor-grabbing"
+                >
+                    <MarcoSvgComponent width={40} height={55} fill="#D9D9D9" />
+                    <span className="text-xs mt-1">Marco</span>
+                </div>
+
+                <div
+                    draggable
+                    onDragStart={() => handleDragStart("seat")}
+                    className="flex flex-col items-center border rounded p-2 hover:bg-slate-100 cursor-grab active:cursor-grabbing"
+                >
+                    <SeatSvgComponent width={22} height={18} fill="#2563eb" />
+                    <span className="text-xs mt-1">Asiento</span>
+                </div>
+
+                <div
+                    draggable
+                    onDragStart={() => handleDragStart("driver")}
+                    className="flex flex-col items-center border rounded p-2 hover:bg-slate-100 cursor-grab active:cursor-grabbing"
+                >
+                    <DriverSvgComponent width={22} height={22} fill="#dc2626" />
+                    <span className="text-xs mt-1">Timón</span>
+                </div>
+
+                {!svgsLoaded && (
+                    <div className="text-xs text-amber-600 text-center py-1">
+                        ⏳ Cargando SVGs...
+                    </div>
+                )}
+
+                {/* BOTÓN PARA ABRIR MODAL */}
+                <button
+                    onClick={() => setIsModalOpen(true)}
+                    className="mt-2 bg-blue-600 text-white py-2 rounded hover:bg-blue-700 transition-colors"
+                >
+                    📋 Configurar Layout
+                </button>
+
+                <button
+                    onClick={exportSVG}
+                    className="mt-2 bg-emerald-600 text-white py-2 rounded hover:bg-emerald-700 transition-colors"
+                >
+                    Exportar SVG
+                </button>
+
+                {/* INDICADOR DE ATAJOS DE TECLADO */}
+                <div className="mt-2 p-2 bg-gray-100 rounded text-xs">
+                    <p className="font-semibold text-gray-700 mb-1">⌨️ Atajos:</p>
+                    <p className="text-gray-600">Ctrl+C - Copiar</p>
+                    <p className="text-gray-600">Ctrl+V - Pegar</p>
+                    <p className="text-gray-600">Supr - Eliminar</p>
+                </div>
+
+                {/* INDICADOR DE DATOS GUARDADOS Y CONTADOR DE ASIENTOS */}
+                {layoutData.nombre && (
+                    <div className="mt-2 p-3 bg-gray-100 rounded">
+                        <p className="font-semibold text-gray-700 mb-2">📌 Layout activo:</p>
+                        <div className="bg-white p-2 rounded border">
+                            <p className="font-mono text-blue-600 text-xs break-all">
+                                {layoutData.nombre}
+                            </p>
+                        </div>
+                        <div className="mt-2 text-xs space-y-1 text-gray-600">
+                            <p>🚌 Tipo: <span className="font-medium">{layoutData.tipoVehiculo}</span></p>
+                            <p>💺 Asientos: <span className="font-medium">{layoutData.cantidadAsientos}</span></p>
+                            <p>🏢 Pisos: <span className="font-medium">{layoutData.totalPisos}</span></p>
+                            <p>📌 Piso actual: <span className="font-medium">{layoutData.pisoActual}</span></p>
+                            <p>🪑 Asientos creados: <span className="font-medium text-blue-600">{seatCounterRef.current}</span></p>
+                        </div>
+                    </div>
+                )}
+            </div>
+
+            {/* CANVAS */}
+            <div
+                className="border rounded flex-1 relative"
+                onDragOver={handleDragOver}
+                onDrop={handleDrop}
+            >
+                <canvas ref={canvasRef} className="w-full h-full" />
+
+                {/* INDICADOR DE PISO ACTUAL Y CONTADOR EN CANVAS */}
+                {layoutData.totalPisos > 0 && layoutData.nombre && (
+                    <div className="absolute top-2 left-2 bg-white bg-opacity-90 px-3 py-1.5 rounded shadow-sm border border-blue-200">
+                        <p className="text-xs font-medium text-blue-700">
+                            🏢 Piso {layoutData.pisoActual} de {layoutData.totalPisos}
+                        </p>
+                        <p className="text-xs text-gray-600 mt-0.5">
+                            🪑 Asientos: {seatCounterRef.current}
+                        </p>
+                    </div>
+                )}
+            </div>
+
+            {/* MODAL PARA DATOS DEL LAYOUT */}
+            {isModalOpen && (
+                <div className="fixed inset-0 bg-black/85 bg-opacity-50 flex items-center justify-center z-50">
+                    <div className="bg-white rounded-lg p-6 w-96 max-w-md">
+                        <div className="flex justify-between items-center mb-4">
+                            <h2 className="text-xl font-semibold">Configurar Layout</h2>
+                            <button
+                                onClick={() => setIsModalOpen(false)}
+                                className="text-gray-500 hover:text-gray-700"
+                            >
+                                ✕
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Tipo de Vehículo
+                                </label>
+                                <select
+                                    name="tipoVehiculo"
+                                    value={layoutData.tipoVehiculo}
+                                    onChange={handleInputChange}
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                >
+                                    <option value="">Selecciona un tipo</option>
+                                    <option value="bus">Bus</option>
+                                    <option value="minibus">Minibus</option>
+                                    <option value="van">Van</option>
+                                    <option value="micro">Micro</option>
+                                    <option value="coaster">Coaster</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Cantidad de Asientos
+                                </label>
+                                <input
+                                    type="number"
+                                    name="cantidadAsientos"
+                                    value={layoutData.cantidadAsientos || ''}
+                                    onChange={handleInputChange}
+                                    min="1"
+                                    placeholder="Ej: 42"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-sm font-medium text-gray-700 mb-1">
+                                    Total de Pisos
+                                </label>
+                                <input
+                                    type="number"
+                                    name="totalPisos"
+                                    value={layoutData.totalPisos || ''}
+                                    onChange={handleInputChange}
+                                    min="1"
+                                    placeholder="Ej: 2"
+                                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                    required
+                                />
+                                <p className="text-xs text-gray-500 mt-1">
+                                    {layoutData.totalPisos > 1
+                                        ? `📌 Se generará un nombre por cada piso`
+                                        : `📌 Formato simple para 1 piso`}
+                                </p>
+                            </div>
+
+                            {/* SELECTOR DE PISO ACTUAL */}
+                            {layoutData.totalPisos > 1 && (
+                                <div className="bg-gray-50 p-3 rounded-md">
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                                        Piso que estás editando
+                                    </label>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePisoChange('anterior')}
+                                            disabled={layoutData.pisoActual <= 1}
+                                            className={`px-3 py-1.5 rounded-md text-sm font-medium
+                                                ${layoutData.pisoActual <= 1
+                                                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                                    : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
+                                        >
+                                            ← Anterior
+                                        </button>
+
+                                        <span className="flex-1 text-center font-semibold">
+                                            Piso {layoutData.pisoActual} / {layoutData.totalPisos}
+                                        </span>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => handlePisoChange('siguiente')}
+                                            disabled={layoutData.pisoActual >= layoutData.totalPisos}
+                                            className={`px-3 py-1.5 rounded-md text-sm font-medium
+                                                ${layoutData.pisoActual >= layoutData.totalPisos
+                                                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                                                    : 'bg-blue-100 text-blue-700 hover:bg-blue-200'}`}
+                                        >
+                                            Siguiente →
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* VISTA PREVIA DEL NOMBRE GENERADO */}
+                            {layoutData.nombre && (
+                                <div className="bg-blue-50 border border-blue-200 rounded-md p-3">
+                                    <p className="text-xs font-medium text-blue-700 mb-1">
+                                        📛 Nombre del layout:
+                                    </p>
+                                    <p className="font-mono text-xs bg-white p-2 rounded border border-blue-100 break-all">
+                                        {layoutData.nombre}
+                                    </p>
+                                    <p className="text-xs font-medium text-blue-700 mt-2 mb-1">
+                                        🪑 Nombres de asientos:
+                                    </p>
+                                    <p className="font-mono text-xs bg-white p-2 rounded border border-blue-100">
+                                        seat-1, seat-2, seat-3, ...
+                                    </p>
+                                </div>
+                            )}
+
+                            <div className="flex gap-2 pt-4">
+                                <button
+                                    type="submit"
+                                    className="flex-1 bg-blue-600 text-white py-2 rounded-md hover:bg-blue-700 transition-colors"
+                                >
+                                    Guardar
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setIsModalOpen(false)}
+                                    className="flex-1 bg-gray-200 text-gray-700 py-2 rounded-md hover:bg-gray-300 transition-colors"
+                                >
+                                    Cancelar
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+        </div>
+    );
+}

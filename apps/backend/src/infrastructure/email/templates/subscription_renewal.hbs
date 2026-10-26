@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cuenta reactivada con éxito</title>
+  <style>
+    :root {
+      --primary: #7129B8;
+      --secondary: #8E44AD;
+      --dark: #463657;
+      --black: #000001;
+      --light: #F3F2F5;
+      --white: #FFFFFF;
+      --success: #32CD32;
+      --error: #E53935;
+      --warning: #FFD700;
+      --info: #1E90FF;
+      --text: #222222;
+      --muted: #666666;
+      --border: #DDDDDD;
+      --background: #F8F8F8;
+      --cardBackground: #FFFFFF;
+      --lightPurple: #F0E6F8;
+    }
+
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: var(--background);
+      margin: 0;
+      padding: 0;
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 40px auto;
+      background: var(--cardBackground);
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      border: 1px solid var(--border);
+    }
+
+    .header {
+      background: linear-gradient(135deg, var(--success), var(--primary));
+      color: var(--white);
+      padding: 25px;
+      text-align: center;
+    }
+
+    .header img {
+      max-height: 50px;
+      margin-bottom: 10px;
+    }
+
+    .content {
+      padding: 25px;
+    }
+
+    .section {
+      margin-bottom: 20px;
+    }
+
+    h2 {
+      font-size: 18px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+      color: var(--dark);
+    }
+
+    p {
+      margin: 6px 0;
+      font-size: 14px;
+      color: var(--text);
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+      padding: 15px;
+      background: var(--light);
+      border-top: 1px solid var(--border);
+    }
+
+    .success-box {
+      background-color: #e9f7ef;
+      border: 1px solid var(--success);
+      padding: 15px;
+      border-radius: 6px;
+      color: var(--dark);
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .btn {
+      display: inline-block;
+      padding: 10px 18px;
+      background-color: var(--primary);
+      color: var(--white);
+      border-radius: 4px;
+      text-decoration: none;
+      font-size: 14px;
+      margin-top: 15px;
+      transition: background 0.3s;
+    }
+
+    .btn:hover {
+      background-color: var(--secondary);
+    }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <img src="https://yourdomain.com/logo.png" alt="Logo" />
+      <h1>Cuenta reactivada con éxito</h1>
+    </div>
+
+    <div class="content">
+      <div class="success-box">
+        <p><strong>¡Tu cuenta ha sido reactivada!</strong></p>
+        <p>El pago pendiente se registró correctamente y tus servicios están nuevamente activos.</p>
+      </div>
+
+      <div class="section">
+        <h2>Detalles del pago</h2>
+        <p><strong>Plan:</strong> {{plan_name}}</p>
+        <p><strong>Monto pagado:</strong> S/ {{amount_paid}}</p>
+        <p><strong>Fecha de pago:</strong> {{payment_date}}</p>
+        <p><strong>Método de pago:</strong> {{payment_method}}</p>
+      </div>
+
+      <div class="section">
+        <h2>Estado de la cuenta</h2>
+        <p>Tu cuenta <strong>{{company_name}}</strong> ha sido reactivada y podrás acceder a todas las funciones del panel.</p>
+        <p>Tu nueva fecha de vencimiento es el <strong>{{next_due_date}}</strong>.</p>
+      </div>
+
+      <div class="section" style="text-align:center;">
+        <a href="{{panel_url}}" class="btn">Ir al Panel</a>
+        <p style="margin-top:10px; font-size:13px; color: var(--muted);">
+          Si el acceso aún no se actualiza, espera unos minutos y vuelve a intentarlo.
+        </p>
+      </div>
+    </div>
+
+    <div class="footer">
+      © {{year}} {{company_name}} — RUC {{company_ruc}}<br />
+      Este correo es automático. No respondas a este mensaje.
+    </div>
+  </div>
+</body>
+</html>

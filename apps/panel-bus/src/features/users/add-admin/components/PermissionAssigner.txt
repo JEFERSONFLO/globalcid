@@ -1,0 +1,371 @@
+import {
+    ChevronLeft,
+    ChevronRight,
+    DoubleArrow,
+    Person,
+    Search,
+    CheckCircle
+} from "@mui/icons-material";
+import {
+    alpha,
+    Avatar,
+    Box,
+    Button,
+    Chip,
+    CircularProgress,
+    Dialog,
+    DialogActions,
+    DialogContent,
+    DialogTitle,
+    Divider,
+    Grid,
+    InputAdornment,
+    List,
+    ListItem,
+    ListItemButton,
+    ListItemText,
+    Paper,
+    TextField,
+    Typography,
+    useTheme
+} from "@mui/material";
+import { useEffect, useMemo, useState } from "react";
+import type { Permission, PermissionsResponse } from "../types/admins.types";
+
+export interface Admin {
+    id: string;
+    name: string;
+    email: string;
+    currentPermissions?: string[];
+}
+
+interface PermissionAssignmentModalProps {
+    open: boolean;
+    onClose: () => void;
+    onAssignPermissions: (adminId: string, permissions: string[]) => void;
+    admins: Admin[];
+    permissionCategories: PermissionsResponse;
+    loading?: boolean;
+}
+
+export function PermissionAssignmentModal({
+    open,
+    onClose,
+    onAssignPermissions,
+    admins,
+    permissionCategories,
+    loading = false,
+}: PermissionAssignmentModalProps) {
+    const theme = useTheme();
+
+    const [searchTerm, setSearchTerm] = useState("");
+    const [selectedAdmin, setSelectedAdmin] = useState<Admin | null>(null);
+    const [availablePermissions, setAvailablePermissions] = useState<Permission[]>([]);
+    const [assignedPermissions, setAssignedPermissions] = useState<Permission[]>([]);
+    const [step, setStep] = useState<"select-admin" | "assign-permissions">("select-admin");
+    const [selectedAvailable, setSelectedAvailable] = useState<string[]>([]);
+    const [selectedAssigned, setSelectedAssigned] = useState<string[]>([]);
+    const [showConfirmation, setShowConfirmation] = useState(false);
+
+    // Todos los permisos planos
+    const allPermissions = useMemo(
+        () => permissionCategories.flatMap(category => category.permissions),
+        [permissionCategories]
+    );
+
+    const filteredAdmins = useMemo(
+        () =>
+            admins.filter(
+                (admin) =>
+                    admin.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    admin.email.toLowerCase().includes(searchTerm.toLowerCase())
+            ),
+        [admins, searchTerm]
+    );
+
+    useEffect(() => {
+        if (open) {
+            setSearchTerm("");
+            setSelectedAdmin(null);
+            setAvailablePermissions([]);
+            setAssignedPermissions([]);
+            setSelectedAvailable([]);
+            setSelectedAssigned([]);
+            setStep("select-admin");
+            setShowConfirmation(false);
+        }
+    }, [open]);
+
+    useEffect(() => {
+        if (!selectedAdmin || step !== "assign-permissions") return;
+
+        const currentPermissionIds = selectedAdmin.currentPermissions || [];
+        const currentPermissions = allPermissions.filter(p => currentPermissionIds.includes(p.id));
+        const available = allPermissions.filter(p => !currentPermissionIds.includes(p.id));
+
+        setAssignedPermissions(prev => {
+            const prevIds = prev.map(p => p.id).sort().join(",");
+            const newIds = currentPermissions.map(p => p.id).sort().join(",");
+            return prevIds === newIds ? prev : currentPermissions;
+        });
+
+        setAvailablePermissions(prev => {
+            const prevIds = prev.map(p => p.id).sort().join(",");
+            const newIds = available.map(p => p.id).sort().join(",");
+            return prevIds === newIds ? prev : available;
+        });
+    }, [selectedAdmin, step, allPermissions]);
+
+    const handleAdminSelect = (admin: Admin) => {
+        setSelectedAdmin(admin);
+        setStep("assign-permissions");
+    };
+
+    const handleAvailableSelect = (permissionId: string) => {
+        setSelectedAvailable(prev =>
+            prev.includes(permissionId)
+                ? prev.filter(id => id !== permissionId)
+                : [...prev, permissionId]
+        );
+    };
+
+    const handleAssignedSelect = (permissionId: string) => {
+        setSelectedAssigned(prev =>
+            prev.includes(permissionId)
+                ? prev.filter(id => id !== permissionId)
+                : [...prev, permissionId]
+        );
+    };
+
+    const moveToAssigned = () => {
+        const permissionsToMove = availablePermissions.filter(p => selectedAvailable.includes(p.id));
+        setAssignedPermissions(prev => [...prev, ...permissionsToMove]);
+        setAvailablePermissions(prev => prev.filter(p => !selectedAvailable.includes(p.id)));
+        setSelectedAvailable([]);
+    };
+
+    const moveToAvailable = () => {
+        const permissionsToMove = assignedPermissions.filter(p => selectedAssigned.includes(p.id));
+        setAvailablePermissions(prev => [...prev, ...permissionsToMove]);
+        setAssignedPermissions(prev => prev.filter(p => !selectedAssigned.includes(p.id)));
+        setSelectedAssigned([]);
+    };
+
+    const moveAllToAssigned = () => {
+        setAssignedPermissions(prev => [...prev, ...availablePermissions]);
+        setAvailablePermissions([]);
+        setSelectedAvailable([]);
+    };
+
+    const moveAllToAvailable = () => {
+        setAvailablePermissions(prev => [...prev, ...assignedPermissions]);
+        setAssignedPermissions([]);
+        setSelectedAssigned([]);
+    };
+
+    const handleShowConfirmation = () => setShowConfirmation(true);
+
+    const handleConfirmAssignment = () => {
+        if (selectedAdmin) {
+            const permissionIds = assignedPermissions.map(p => p.id);
+            onAssignPermissions(selectedAdmin.id, permissionIds);
+            setShowConfirmation(false);
+            onClose();
+        }
+    };
+
+    const handleCancelConfirmation = () => setShowConfirmation(false);
+
+    // Modal de confirmación
+    const ConfirmationModal = () => (
+        <Dialog
+            open={showConfirmation}
+            onClose={handleCancelConfirmation}
+            maxWidth="sm"
+            fullWidth
+            PaperProps={{ sx: { borderRadius: 3 } }}
+        >
+            <DialogTitle sx={{ pb: 2 }}>
+                <Box display="flex" alignItems="center" gap={2}>
+                    <CheckCircle color="primary" />
+                    <Typography variant="h6" fontWeight="600">
+                        Confirmar Asignación de Permisos
+                    </Typography>
+                </Box>
+            </DialogTitle>
+            <DialogContent>
+                <Typography variant="body1" gutterBottom sx={{ mb: 3 }}>
+                    Estás a punto de asignar <strong>{assignedPermissions.length} permisos</strong> a:
+                </Typography>
+                <Paper sx={{ p: 3, mb: 3, backgroundColor: alpha(theme.palette.primary.main, 0.05), border: `1px solid ${alpha(theme.palette.primary.main, 0.1)}` }}>
+                    <Typography variant="subtitle1" fontWeight="600" gutterBottom>
+                        {selectedAdmin?.name}
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                        {selectedAdmin?.email}
+                    </Typography>
+                </Paper>
+                <Typography variant="subtitle2" fontWeight="600" gutterBottom sx={{ mb: 2 }}>
+                    Permisos que se asignarán:
+                </Typography>
+                <Box sx={{ minHeight: 200, maxHeight: 500, overflow: 'auto', border: `1px solid ${alpha(theme.palette.divider, 0.2)}`, borderRadius: 1, p: 1 }}>
+                    {assignedPermissions.map((permission, index) => (
+                        <Box key={permission.id} sx={{ display: 'flex', alignItems: 'flex-start', p: 2, mb: 1, borderRadius: 1, backgroundColor: alpha(theme.palette.primary.main, 0.04), '&:last-child': { mb: 0 } }}>
+                            <Typography variant="body2" sx={{ minWidth: 30, fontWeight: 'bold', color: theme.palette.primary.main }}>
+                                {index + 1}.
+                            </Typography>
+                            <Box sx={{ ml: 2, flex: 1 }}>
+                                <Typography variant="body2" fontWeight="500" gutterBottom>{permission.name}</Typography>
+                                <Typography variant="caption" color="text.secondary" display="block">{permission.description}</Typography>
+                            </Box>
+                        </Box>
+                    ))}
+                </Box>
+            </DialogContent>
+            <DialogActions sx={{ p: 3, gap: 2 }}>
+                <Button onClick={handleCancelConfirmation} variant="outlined" size="large" sx={{ minWidth: 120 }}>
+                    Cancelar
+                </Button>
+                <Button onClick={handleConfirmAssignment} variant="contained" color="primary" size="large" sx={{ minWidth: 120 }}>
+                    Confirmar
+                </Button>
+            </DialogActions>
+        </Dialog>
+    );
+
+    return (
+        <>
+            <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth PaperProps={{ sx: { borderRadius: 3, minHeight: 600, background: theme.palette.background.paper } }}>
+                <DialogTitle sx={{ pb: 2 }}>
+                    <Typography variant="h5" fontWeight="600" gutterBottom>
+                        {step === "select-admin" ? "Seleccionar Administrador" : "Asignar Permisos"}
+                    </Typography>
+                    {step === "assign-permissions" && selectedAdmin && (
+                        <Typography variant="body1" color="text.secondary">
+                            Asignando permisos a: <strong>{selectedAdmin.name}</strong> ({selectedAdmin.email})
+                        </Typography>
+                    )}
+                </DialogTitle>
+
+                <DialogContent sx={{ p: 3 }}>
+                    {step === "select-admin" && (
+                        <Box>
+                            <TextField
+                                fullWidth
+                                placeholder="Buscar administrador por nombre o email..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                InputProps={{ startAdornment: (<InputAdornment position="start"><Search color="action" /></InputAdornment>) }}
+                                sx={{ mb: 3, '& .MuiOutlinedInput-root': { borderRadius: 2 } }}
+                            />
+                            {loading ? (
+                                <Box display="flex" justifyContent="center" alignItems="center" minHeight={200}><CircularProgress /></Box>
+                            ) : (
+                                <List sx={{ maxHeight: 400, overflow: "auto", py: 1 }}>
+                                    {filteredAdmins.map(admin => (
+                                        <ListItem key={admin.id} disablePadding sx={{ mb: 1 }}>
+                                            <ListItemButton onClick={() => handleAdminSelect(admin)} sx={{ borderRadius: 2, p: 2, border: `1px solid ${alpha(theme.palette.divider, 0.1)}`, "&:hover": { backgroundColor: alpha(theme.palette.primary.main, 0.04), border: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`, transform: 'translateY(-1px)', boxShadow: theme.shadows[1] }, transition: 'all 0.2s ease-in-out' }}>
+                                                <Avatar sx={{ mr: 2, bgcolor: theme.palette.primary.main, width: 40, height: 40 }}><Person /></Avatar>
+                                                <ListItemText primary={<Typography variant="subtitle1" fontWeight="500">{admin.name}</Typography>} secondary={admin.email} sx={{ mr: 2 }} />
+                                                {admin.currentPermissions && admin.currentPermissions.length > 0 && (
+                                                    <Chip label={`${admin.currentPermissions.length} permisos`} size="small" variant="filled" color="primary" sx={{ backgroundColor: alpha(theme.palette.primary.main, 0.1), color: theme.palette.primary.main }} />
+                                                )}
+                                            </ListItemButton>
+                                        </ListItem>
+                                    ))}
+                                    {filteredAdmins.length === 0 && (
+                                        <Box sx={{ textAlign: 'center', py: 6 }}>
+                                            <Search sx={{ fontSize: 48, color: 'text.secondary', mb: 2 }} />
+                                            <Typography variant="body1" color="text.secondary" gutterBottom>No se encontraron administradores</Typography>
+                                            <Typography variant="caption" color="text.secondary">Intenta con otros términos de búsqueda</Typography>
+                                        </Box>
+                                    )}
+                                </List>
+                            )}
+                        </Box>
+                    )}
+
+                    {step === "assign-permissions" && selectedAdmin && (
+                        <Box>
+                            <Grid container spacing={4}>
+                                {/* Izquierda: permisos disponibles */}
+                                <Grid flex={1}>
+                                    <Paper elevation={0} sx={{ p: 3, height: 480, display: 'flex', flexDirection: 'column', border: `1px solid ${alpha(theme.palette.divider, 0.2)}`, borderRadius: 2 }}>
+                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+                                            <Typography variant="h6" fontWeight="600">Permisos Disponibles</Typography>
+                                            <Chip label={availablePermissions.length} size="small" color="primary" variant="filled" sx={{ backgroundColor: alpha(theme.palette.primary.main, 0.1), color: theme.palette.primary.main }} />
+                                        </Box>
+                                        <Box sx={{ flex: 1, overflow: 'auto', pr: 1 }}>
+                                            {availablePermissions.map(permission => (
+                                                <Paper key={permission.id} onClick={() => handleAvailableSelect(permission.id)} sx={{ p: 2, mb: 2, cursor: 'pointer', border: `2px solid ${selectedAvailable.includes(permission.id) ? theme.palette.primary.main : alpha(theme.palette.divider, 0.2)}`, backgroundColor: selectedAvailable.includes(permission.id) ? alpha(theme.palette.primary.main, 0.08) : alpha(theme.palette.background.default, 0.5), '&:hover': { backgroundColor: alpha(theme.palette.primary.main, 0.04), border: `2px solid ${alpha(theme.palette.primary.main, 0.4)}` }, transition: 'all 0.2s ease-in-out', borderRadius: 2 }}>
+                                                    <Typography variant="subtitle2" fontWeight="600" gutterBottom>{permission.name}</Typography>
+                                                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>{permission.description}</Typography>
+                                                </Paper>
+                                            ))}
+                                            {availablePermissions.length === 0 && (
+                                                <Box sx={{ textAlign: 'center', py: 8, color: 'text.secondary' }}>
+                                                    <CheckCircle sx={{ fontSize: 48, mb: 2, opacity: 0.5 }} />
+                                                    <Typography variant="body2">Todos los permisos han sido asignados</Typography>
+                                                </Box>
+                                            )}
+                                        </Box>
+                                    </Paper>
+                                </Grid>
+
+                                {/* Controles centrales */}
+                                <Grid>
+                                    <Box sx={{ height: 480, display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', gap: 3 }}>
+                                        <Button variant="contained" size="medium" onClick={moveToAssigned} disabled={selectedAvailable.length === 0} startIcon={<ChevronRight />} sx={{ minWidth: 120 }}>Asignar</Button>
+                                        <Button variant="outlined" size="medium" onClick={moveAllToAssigned} disabled={availablePermissions.length === 0} startIcon={<DoubleArrow />} sx={{ minWidth: 120 }}>Todos</Button>
+                                        <Divider sx={{ my: 2, width: '80%' }} />
+                                        <Button variant="contained" size="medium" onClick={moveToAvailable} disabled={selectedAssigned.length === 0} startIcon={<ChevronLeft />} color="secondary" sx={{ minWidth: 120 }}>Quitar</Button>
+                                        <Button variant="outlined" size="medium" onClick={moveAllToAvailable} disabled={assignedPermissions.length === 0} startIcon={<DoubleArrow />} color="secondary" sx={{ minWidth: 120 }}>Ninguno</Button>
+                                    </Box>
+                                </Grid>
+
+                                {/* Derecha: permisos asignados */}
+                                <Grid flex={1}>
+                                    <Paper elevation={0} sx={{ p: 3, height: 480, display: 'flex', flexDirection: 'column', border: `1px solid ${alpha(theme.palette.divider, 0.2)}`, borderRadius: 2 }}>
+                                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
+                                            <Typography variant="h6" fontWeight="600">Permisos Asignados</Typography>
+                                            <Chip label={assignedPermissions.length} size="small" color="success" variant="filled" sx={{ backgroundColor: alpha(theme.palette.success.main, 0.1), color: theme.palette.success.main }} />
+                                        </Box>
+                                        <Box sx={{ flex: 1, overflow: 'auto', pr: 1 }}>
+                                            {assignedPermissions.map(permission => (
+                                                <Paper key={permission.id} onClick={() => handleAssignedSelect(permission.id)} sx={{ p: 2, mb: 2, cursor: 'pointer', border: `2px solid ${selectedAssigned.includes(permission.id) ? theme.palette.secondary.main : alpha(theme.palette.divider, 0.2)}`, backgroundColor: selectedAssigned.includes(permission.id) ? alpha(theme.palette.secondary.main, 0.08) : alpha(theme.palette.background.default, 0.5), '&:hover': { backgroundColor: alpha(theme.palette.secondary.main, 0.04), border: `2px solid ${alpha(theme.palette.secondary.main, 0.4)}` }, transition: 'all 0.2s ease-in-out', borderRadius: 2 }}>
+                                                    <Typography variant="subtitle2" fontWeight="600" gutterBottom>{permission.name}</Typography>
+                                                    <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>{permission.description}</Typography>
+                                                </Paper>
+                                            ))}
+                                            {assignedPermissions.length === 0 && (
+                                                <Box sx={{ textAlign: 'center', py: 8, color: 'text.secondary' }}>
+                                                    <Typography variant="body2">No hay permisos asignados</Typography>
+                                                    <Typography variant="caption" display="block" sx={{ mt: 1 }}>Usa los botones para asignar permisos</Typography>
+                                                </Box>
+                                            )}
+                                        </Box>
+                                    </Paper>
+                                </Grid>
+                            </Grid>
+                        </Box>
+                    )}
+                </DialogContent>
+
+                <DialogActions sx={{ p: 3, gap: 2 }}>
+                    {step === "assign-permissions" ? (
+                        <>
+                            <Button onClick={() => setStep("select-admin")} variant="outlined" size="large" sx={{ minWidth: 100 }}>Volver</Button>
+                            <Box sx={{ flex: 1 }} />
+                            <Button onClick={onClose} variant="outlined" size="large" sx={{ minWidth: 100 }}>Cancelar</Button>
+                            <Button onClick={handleShowConfirmation} variant="contained" disabled={assignedPermissions.length === 0} size="large" sx={{ minWidth: 140 }}>Confirmar ({assignedPermissions.length})</Button>
+                        </>
+                    ) : (
+                        <Button onClick={onClose} variant="outlined" size="large" sx={{ minWidth: 100 }}>Cancelar</Button>
+                    )}
+                </DialogActions>
+            </Dialog>
+
+            <ConfirmationModal />
+        </>
+    );
+}

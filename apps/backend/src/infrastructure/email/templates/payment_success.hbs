@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recibo de Compra</title>
+    <style>
+        body {
+            font-family: Arial, Helvetica, sans-serif;
+            background-color: #F8F8F8;
+            margin: 0;
+            padding: 0;
+            color: #222222;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 40px auto;
+            background: #FFFFFF;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            border: 1px solid #DDDDDD;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #7129B8, #8E44AD);
+            color: #FFFFFF;
+            padding: 20px;
+            text-align: center;
+        }
+
+        .header img {
+            max-height: 50px;
+            margin-bottom: 10px;
+        }
+
+        .content {
+            padding: 25px;
+        }
+
+        .section {
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            border-bottom: 1px solid #DDDDDD;
+            padding-bottom: 5px;
+            color: #463657;
+        }
+
+        p {
+            margin: 4px 0;
+            font-size: 14px;
+            color: #222222;
+        }
+
+        .footer {
+            text-align: center;
+            font-size: 12px;
+            color: #666666;
+            padding: 15px;
+            background: #F3F2F5;
+            border-top: 1px solid #DDDDDD;
+        }
+
+        .highlight {
+            font-weight: bold;
+            color: #32CD32;
+        }
+
+        .btn {
+            display: inline-block;
+            padding: 10px 18px;
+            background-color: #7129B8;
+            color: #FFFFFF;
+            border-radius: 4px;
+            text-decoration: none;
+            font-size: 14px;
+            margin-top: 15px;
+            transition: background 0.3s;
+        }
+
+        .btn:hover {
+            background-color: #8E44AD;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <img src="https://yourdomain.com/logo.png" alt="Logo" />
+            <h1>Recibo de Compra</h1>
+        </div>
+        <div class="content">
+            <div class="section">
+                <h2>Resumen de la transacción</h2>
+                <p><strong>N° de recibo:</strong> {{receipt_id}}</p>
+                <p><strong>Fecha:</strong> {{date}}</p>
+                <p><strong>Estado:</strong> <span class="highlight">{{status}}</span></p>
+                <p><strong>Método:</strong> {{method}}</p>
+                <p><strong>ID de pago:</strong> {{gateway_id}}</p>
+            </div>
+
+            <div class="section">
+                <h2>Datos del cliente</h2>
+                <p><strong>Nombre:</strong> {{customer_name}}</p>
+                <p><strong>Email:</strong> {{customer_email}}</p>
+            </div>
+
+            <div class="section">
+                <h2>Detalles de la suscripción</h2>
+                <p><strong>Plan:</strong> {{plan_name}}</p>
+                <p><strong>Periodo:</strong> {{period}}</p>
+                <p><strong>Inicio:</strong> {{start_date}}</p>
+                <p><strong>Fin:</strong> {{end_date}}</p>
+                <p><strong>Total pagado:</strong> S/ {{amount}}</p>
+            </div>
+
+            <div class="section" style="text-align:center;">
+                <p>Gracias por tu compra. Tu suscripción está activa.</p>
+                <a href="{{account_url}}" class="btn">Ver mi cuenta</a>
+            </div>
+        </div>
+        <div class="footer">
+            © {{year}} {{company_name}} — RUC {{company_ruc}}<br />
+            Este correo es automático. No respondas a este mensaje.
+        </div>
+    </div>
+</body>
+
+</html>

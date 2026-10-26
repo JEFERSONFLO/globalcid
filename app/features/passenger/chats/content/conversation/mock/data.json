@@ -1,0 +1,16 @@
+[
+  {
+    "id": "1",
+    "text": "¡Hola! ¿Cómo estás?",
+    "type": "text",
+    "sender": "other",
+    "timestamp": 1694082000000
+  },
+  {
+    "id": "2",
+    "text": "Muy bien, gracias. ¿Y tú?",
+    "type": "text",
+    "sender": "user",
+    "timestamp": 1694085600000
+  }
+]

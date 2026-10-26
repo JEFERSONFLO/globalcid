@@ -1,0 +1,147 @@
+   {rutaSeleccionada && (
+                <div className="mt-8">
+                    <div
+                        className="p-4 rounded-lg mb-4"
+                        style={{
+                            backgroundColor:
+                                theme.palette.success.main +
+                                "10",
+
+                            border: `1px solid ${
+                                theme.palette.success.main +
+                                "30"
+                            }`,
+
+                            borderLeft: `4px solid ${theme.palette.success.main}`,
+                        }}
+                    >
+                        <div className="flex justify-between items-center">
+                            <div className="flex items-center gap-3">
+                                <div
+                                    className="w-10 h-10 flex items-center justify-center rounded-full"
+                                    style={{
+                                        backgroundColor:
+                                            theme
+                                                .palette
+                                                .success
+                                                .main +
+                                            "20",
+                                    }}
+                                >
+                                    <MapPin
+                                        size={20}
+                                        style={{
+                                            color:
+                                                theme
+                                                    .palette
+                                                    .success
+                                                    .main,
+                                        }}
+                                    />
+                                </div>
+
+                                <div>
+                                    <p className="font-bold">
+                                        Ruta
+                                        seleccionada
+                                    </p>
+
+                                    <p
+                                        className="text-sm"
+                                        style={{
+                                            color:
+                                                theme
+                                                    .palette
+                                                    .text
+                                                    .secondary,
+                                        }}
+                                    >
+                                        {rutaSeleccionada.origin ||
+                                            "Origen"}{" "}
+                                        →
+                                        {" "}
+                                        {rutaSeleccionada.destination ||
+                                            "Destino"}
+                                    </p>
+
+                                    {rutaSeleccionada.name && (
+                                        <p
+                                            className="text-xs mt-1"
+                                            style={{
+                                                color:
+                                                    theme
+                                                        .palette
+                                                        .text
+                                                        .secondary,
+                                            }}
+                                        >
+                                            {
+                                                rutaSeleccionada.name
+                                            }
+                                        </p>
+                                    )}
+
+                                    <p
+                                        className="text-xs mt-1"
+                                        style={{
+                                            color:
+                                                theme
+                                                    .palette
+                                                    .text
+                                                    .secondary,
+                                        }}
+                                    >
+                                        {
+                                            rutaSeleccionada.busCount
+                                        }{" "}
+                                        buses
+                                        disponibles
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className="text-right">
+                                <p
+                                    className="text-sm"
+                                    style={{
+                                        color:
+                                            theme
+                                                .palette
+                                                .text
+                                                .secondary,
+                                    }}
+                                >
+                                    Precio:
+                                </p>
+
+                                <p
+                                    className="font-bold text-xl"
+                                    style={{
+                                        color:
+                                            theme
+                                                .palette
+                                                .success
+                                                .main,
+                                    }}
+                                >
+                                    S/{" "}
+                                    {Number(
+                                        rutaSeleccionada.costPerSeat
+                                    ).toFixed(2)}
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button
+                        onClick={handleContinue}
+                        className="w-full px-4 py-3 rounded-lg font-medium text-white hover:opacity-90 transition-all duration-200 hover:scale-[1.02]"
+                        style={{
+                            backgroundColor:
+                                theme.palette.primary.main,
+                        }}
+                    >
+                        Continuar a Selección de Bus
+                    </button>
+                </div>
+            )}

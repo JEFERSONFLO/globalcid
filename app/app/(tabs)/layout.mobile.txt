@@ -1,0 +1,550 @@
+import React, { useState, useRef } from 'react';
+import {
+    View,
+    Text,
+    StyleSheet,
+    TouchableOpacity,
+    Animated,
+    Dimensions,
+    ScrollView,
+} from 'react-native';
+import Svg, { G, Rect } from 'react-native-svg';
+import { ZoomIn, ZoomOut, RotateCw, Grid, Move, Lock, Plus, Minus } from 'lucide-react-native';
+import Seat from '@/features/layout/seat';
+
+const { width: SCREEN_WIDTH } = Dimensions.get('window');
+
+// Configuración simplificada
+const SEAT_BASE_SIZE = 35;
+const SEAT_GAP_X = 50;
+const SEAT_GAP_Y = 55;
+const COLUMNS = 4;
+const MAX_SEATS = 48;
+
+interface SeatPosition {
+    id: string;
+    x: number;
+    y: number;
+    isLocked: boolean;
+    isDragging?: boolean;
+}
+
+const LayoutMobile = () => {
+    const [totalSeats, setTotalSeats] = useState(8);
+    const [zoomLevel, setZoomLevel] = useState(1);
+    const [showGrid, setShowGrid] = useState(true);
+    const [editMode, setEditMode] = useState(false);
+    const [activeSeat, setActiveSeat] = useState<string | null>(null);
+
+    const scaleValue = useRef(new Animated.Value(1)).current;
+    const translateX = useRef(new Animated.Value(0)).current;
+    const translateY = useRef(new Animated.Value(0)).current;
+
+    // Calcular layout dinámico
+    const rows = Math.max(1, Math.ceil(totalSeats / COLUMNS));
+    const colsUsed = Math.min(COLUMNS, totalSeats);
+    const layoutWidth = (colsUsed - 1) * SEAT_GAP_X + SEAT_BASE_SIZE * 3;
+    const layoutHeight = (rows - 1) * SEAT_GAP_Y + SEAT_BASE_SIZE * 3;
+
+    const viewBoxWidth = Math.max(layoutWidth * 1.2, SCREEN_WIDTH * 0.8);
+    const viewBoxHeight = Math.max(layoutHeight * 1.2, SCREEN_WIDTH * 0.8);
+
+    const offsetX = (viewBoxWidth - layoutWidth) / 2;
+    const offsetY = (viewBoxHeight - layoutHeight) / 2;
+
+    // Generar posiciones de asientos
+    const [seatPositions, setSeatPositions] = useState<SeatPosition[]>(() =>
+        Array.from({ length: totalSeats }, (_, index) => ({
+            id: `seat-${index}`,
+            x: offsetX + (index % COLUMNS) * SEAT_GAP_X,
+            y: offsetY + Math.floor(index / COLUMNS) * SEAT_GAP_Y,
+            isLocked: index === 0, // Asiento conductor bloqueado
+        }))
+    );
+
+    // Funciones de zoom
+    const handleZoom = (direction: 'in' | 'out') => {
+        const newZoom = direction === 'in' ?
+            Math.min(3, zoomLevel + 0.5) :
+            Math.max(0.5, zoomLevel - 0.5);
+
+        if (newZoom !== zoomLevel) {
+            setZoomLevel(newZoom);
+            Animated.spring(scaleValue, {
+                toValue: newZoom,
+                useNativeDriver: true,
+                friction: 5,
+            }).start();
+        }
+    };
+
+    const handleResetView = () => {
+        setZoomLevel(1);
+        Animated.parallel([
+            Animated.spring(scaleValue, { toValue: 1, useNativeDriver: true, friction: 5 }),
+            Animated.spring(translateX, { toValue: 0, useNativeDriver: true, friction: 5 }),
+            Animated.spring(translateY, { toValue: 0, useNativeDriver: true, friction: 5 }),
+        ]).start();
+    };
+
+    const handleResetSeats = () => {
+        setSeatPositions(prev => prev.map((seat, index) => ({
+            ...seat,
+            x: offsetX + (index % COLUMNS) * SEAT_GAP_X,
+            y: offsetY + Math.floor(index / COLUMNS) * SEAT_GAP_Y,
+        })));
+        setActiveSeat(null);
+    };
+
+    // Manejo táctil de asientos
+    const handleSeatPress = (seatId: string) => {
+        if (!editMode) return;
+
+        if (activeSeat === seatId) {
+            setActiveSeat(null);
+        } else {
+            setActiveSeat(seatId);
+        }
+    };
+
+    const handleSeatDrag = (seatId: string, dx: number, dy: number) => {
+        if (!editMode) return;
+
+        setSeatPositions(prev => prev.map(seat => {
+            if (seat.id === seatId && !seat.isLocked) {
+                return {
+                    ...seat,
+                    x: Math.max(0, Math.min(viewBoxWidth - SEAT_BASE_SIZE * 3, seat.x + dx)),
+                    y: Math.max(0, Math.min(viewBoxHeight - SEAT_BASE_SIZE * 3, seat.y + dy)),
+                };
+            }
+            return seat;
+        }));
+    };
+
+    const toggleSeatLock = (seatId: string) => {
+        setSeatPositions(prev => prev.map(seat =>
+            seat.id === seatId ? { ...seat, isLocked: !seat.isLocked } : seat
+        ));
+    };
+
+    // Actualizar asientos cuando cambia el total
+    React.useEffect(() => {
+        setSeatPositions(prev => {
+            const newSeats = Array.from({ length: totalSeats }, (_, index) => {
+                const existingSeat = prev.find(s => s.id === `seat-${index}`);
+
+                if (existingSeat) return existingSeat;
+
+                return {
+                    id: `seat-${index}`,
+                    x: offsetX + (index % COLUMNS) * SEAT_GAP_X,
+                    y: offsetY + Math.floor(index / COLUMNS) * SEAT_GAP_Y,
+                    isLocked: index === 0,
+                };
+            });
+
+            return newSeats;
+        });
+        setActiveSeat(null);
+    }, [totalSeats]);
+
+    return (
+        <View style={styles.container}>
+            {/* Header simplificado */}
+            <View style={styles.header}>
+                <View>
+                    <Text style={styles.title}>Diseño de Asientos</Text>
+                    <Text style={styles.subtitle}>
+                        {totalSeats} asientos • {editMode ? 'Editando' : 'Viendo'}
+                    </Text>
+                </View>
+
+                <View style={styles.headerButtons}>
+                    <TouchableOpacity
+                        style={[styles.iconBtn, showGrid && styles.iconBtnActive]}
+                        onPress={() => setShowGrid(!showGrid)}
+                    >
+                        <Grid size={20} color={showGrid ? '#3B82F6' : '#64748B'} />
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.iconBtn, editMode && styles.iconBtnActive]}
+                        onPress={() => setEditMode(!editMode)}
+                    >
+                        <Move size={20} color={editMode ? '#3B82F6' : '#64748B'} />
+                    </TouchableOpacity>
+                </View>
+            </View>
+
+            {/* Controles de zoom simplificados */}
+            <View style={styles.zoomBar}>
+                <TouchableOpacity
+                    style={styles.zoomBtn}
+                    onPress={() => handleZoom('out')}
+                    disabled={zoomLevel <= 0.5}
+                >
+                    <ZoomOut size={22} color={zoomLevel <= 0.5 ? '#94A3B8' : '#3B82F6'} />
+                </TouchableOpacity>
+
+                <Text style={styles.zoomText}>{zoomLevel.toFixed(1)}x</Text>
+
+                <TouchableOpacity
+                    style={styles.zoomBtn}
+                    onPress={() => handleZoom('in')}
+                    disabled={zoomLevel >= 3}
+                >
+                    <ZoomIn size={22} color={zoomLevel >= 3 ? '#94A3B8' : '#3B82F6'} />
+                </TouchableOpacity>
+
+                <View style={styles.divider} />
+
+                <TouchableOpacity style={styles.zoomBtn} onPress={handleResetView}>
+                    <RotateCw size={22} color="#3B82F6" />
+                </TouchableOpacity>
+
+                {editMode && (
+                    <TouchableOpacity style={styles.zoomBtn} onPress={handleResetSeats}>
+                        <Lock size={22} color="#3B82F6" />
+                    </TouchableOpacity>
+                )}
+            </View>
+
+            {/* Contenedor SVG táctil */}
+            <View style={styles.svgContainer}>
+                <Animated.View
+                    style={[
+                        styles.svgWrapper,
+                        {
+                            transform: [
+                                { scale: scaleValue },
+                                { translateX: translateX },
+                                { translateY: translateY },
+                            ],
+                        },
+                    ]}
+                >
+                    <ScrollView
+                        horizontal
+                        showsHorizontalScrollIndicator={false}
+                        showsVerticalScrollIndicator={false}
+                        maximumZoomScale={3}
+                        minimumZoomScale={0.5}
+                        pinchGestureEnabled
+                        contentContainerStyle={styles.scrollContent}
+                    >
+                        <Svg
+                            width={viewBoxWidth}
+                            height={viewBoxHeight}
+                            viewBox={`0 0 ${viewBoxWidth} ${viewBoxHeight}`}
+                        >
+                            {/* Grid opcional */}
+                            {showGrid && (
+                                <>
+                                    <Rect
+                                        x="0" y="0"
+                                        width={viewBoxWidth}
+                                        height={viewBoxHeight}
+                                        fill="#F8FAFC"
+                                        stroke="#E2E8F0"
+                                        strokeWidth="1"
+                                    />
+                                    {/* Líneas de grid simplificadas */}
+                                    {Array.from({ length: Math.ceil(viewBoxWidth / 50) }).map((_, i) => (
+                                        <Rect
+                                            key={`v-${i}`}
+                                            x={i * 50} y="0"
+                                            width="1" height={viewBoxHeight}
+                                            fill="#E2E8F0"
+                                            opacity={0.3}
+                                        />
+                                    ))}
+                                    {Array.from({ length: Math.ceil(viewBoxHeight / 50) }).map((_, i) => (
+                                        <Rect
+                                            key={`h-${i}`}
+                                            x="0" y={i * 50}
+                                            width={viewBoxWidth} height="1"
+                                            fill="#E2E8F0"
+                                            opacity={0.3}
+                                        />
+                                    ))}
+                                </>
+                            )}
+
+                            {/* Asientos con interacción táctil mejorada */}
+                            {seatPositions.map((seat, index) => (
+                                <G key={seat.id}>
+                                    <Seat
+                                        id={seat.id}
+                                        x={seat.x}
+                                        y={seat.y}
+                                        scale={3}
+                                        label={`${index + 1}`}
+                                        isSelected={activeSeat === seat.id}
+                                        isLocked={seat.isLocked}
+                                        showControls={editMode && activeSeat === seat.id}
+                                        onPress={() => handleSeatPress(seat.id)}
+                                        onDrag={handleSeatDrag}
+                                        onToggleLock={() => toggleSeatLock(seat.id)}
+                                    />
+                                </G>
+                            ))}
+
+                            {/* Marco del área */}
+                            <Rect
+                                x={offsetX - 10}
+                                y={offsetY - 10}
+                                width={layoutWidth + 20}
+                                height={layoutHeight + 20}
+                                fill="none"
+                                stroke="#3B82F6"
+                                strokeWidth="2"
+                                strokeDasharray="5,5"
+                                opacity={0.3}
+                            />
+                        </Svg>
+                    </ScrollView>
+                </Animated.View>
+
+                {/* Indicador de estado */}
+                {editMode && (
+                    <View style={styles.editBadge}>
+                        <Text style={styles.editText}>Toca un asiento para moverlo</Text>
+                    </View>
+                )}
+            </View>
+
+            {/* Controles principales simplificados */}
+            <View style={styles.mainControls}>
+                {/* Selector de asientos */}
+                <View style={styles.seatSelector}>
+                    <Text style={styles.selectorLabel}>Total de asientos</Text>
+                    <View style={styles.counter}>
+                        <TouchableOpacity
+                            style={styles.counterBtn}
+                            onPress={() => setTotalSeats(v => Math.max(1, v - 1))}
+                            disabled={totalSeats <= 1}
+                        >
+                            <Minus size={20} color={totalSeats <= 1 ? '#94A3B8' : '#3B82F6'} />
+                        </TouchableOpacity>
+
+                        <View style={styles.countDisplay}>
+                            <Text style={styles.count}>{totalSeats}</Text>
+                            <Text style={styles.countLabel}>asientos</Text>
+                        </View>
+
+                        <TouchableOpacity
+                            style={styles.counterBtn}
+                            onPress={() => setTotalSeats(v => Math.min(MAX_SEATS, v + 1))}
+                            disabled={totalSeats >= MAX_SEATS}
+                        >
+                            <Plus size={20} color={totalSeats >= MAX_SEATS ? '#94A3B8' : '#3B82F6'} />
+                        </TouchableOpacity>
+                    </View>
+                </View>
+
+                {/* Instrucciones */}
+                <View style={styles.instructions}>
+                    <Text style={styles.instructionText}>
+                        {editMode
+                            ? '👆 Toca un asiento para seleccionarlo, luego arrástralo. Toca el candado para bloquearlo.'
+                            : '🔒 Modo vista. Activa "Editar" para mover asientos.'}
+                    </Text>
+                </View>
+
+                {/* Botones de acción */}
+                <View style={styles.actionButtons}>
+                    <TouchableOpacity
+                        style={[styles.actionBtn, styles.saveBtn]}
+                        onPress={() => {/* Guardar layout */ }}
+                    >
+                        <Text style={styles.btnText}>Guardar</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.actionBtn, editMode ? styles.cancelBtn : styles.editBtn]}
+                        onPress={() => setEditMode(!editMode)}
+                    >
+                        <Text style={styles.btnText}>
+                            {editMode ? 'Listo' : 'Editar'}
+                        </Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        </View>
+    );
+};
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#0F172A',
+        padding: 16,
+    },
+    header: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        marginBottom: 16,
+    },
+    title: {
+        color: '#FFFFFF',
+        fontSize: 20,
+        fontWeight: 'bold',
+    },
+    subtitle: {
+        color: '#94A3B8',
+        fontSize: 14,
+        marginTop: 2,
+    },
+    headerButtons: {
+        flexDirection: 'row',
+        gap: 8,
+    },
+    iconBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 10,
+        backgroundColor: '#1E293B',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    iconBtnActive: {
+        backgroundColor: '#1E40AF',
+    },
+    zoomBar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#1E293B',
+        borderRadius: 12,
+        padding: 10,
+        marginBottom: 12,
+        gap: 12,
+    },
+    zoomBtn: {
+        width: 44,
+        height: 44,
+        borderRadius: 10,
+        backgroundColor: '#334155',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    zoomText: {
+        color: '#FFFFFF',
+        fontSize: 15,
+        fontWeight: '600',
+        minWidth: 40,
+        textAlign: 'center',
+    },
+    divider: {
+        width: 1,
+        height: 24,
+        backgroundColor: '#475569',
+    },
+    svgContainer: {
+        flex: 1,
+        backgroundColor: '#FFFFFF',
+        borderRadius: 16,
+        overflow: 'hidden',
+        marginBottom: 16,
+    },
+    svgWrapper: {
+        width: '100%',
+        height: '100%',
+    },
+    scrollContent: {
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    editBadge: {
+        position: 'absolute',
+        top: 10,
+        left: 10,
+        backgroundColor: 'rgba(59, 130, 246, 0.9)',
+        paddingHorizontal: 12,
+        paddingVertical: 6,
+        borderRadius: 20,
+    },
+    editText: {
+        color: '#FFFFFF',
+        fontSize: 12,
+        fontWeight: '600',
+    },
+    mainControls: {
+        backgroundColor: '#1E293B',
+        borderRadius: 16,
+        padding: 16,
+        gap: 16,
+    },
+    seatSelector: {
+        gap: 12,
+    },
+    selectorLabel: {
+        color: '#CBD5E1',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    counter: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+    },
+    counterBtn: {
+        width: 52,
+        height: 52,
+        borderRadius: 12,
+        backgroundColor: '#334155',
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    countDisplay: {
+        alignItems: 'center',
+    },
+    count: {
+        color: '#FFFFFF',
+        fontSize: 32,
+        fontWeight: 'bold',
+    },
+    countLabel: {
+        color: '#94A3B8',
+        fontSize: 14,
+    },
+    instructions: {
+        backgroundColor: '#334155',
+        padding: 12,
+        borderRadius: 10,
+    },
+    instructionText: {
+        color: '#CBD5E1',
+        fontSize: 13,
+        textAlign: 'center',
+        lineHeight: 18,
+    },
+    actionButtons: {
+        flexDirection: 'row',
+        gap: 12,
+    },
+    actionBtn: {
+        flex: 1,
+        height: 50,
+        borderRadius: 12,
+        justifyContent: 'center',
+        alignItems: 'center',
+    },
+    saveBtn: {
+        backgroundColor: '#334155',
+    },
+    editBtn: {
+        backgroundColor: '#3B82F6',
+    },
+    cancelBtn: {
+        backgroundColor: '#DC2626',
+    },
+    btnText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+});
+
+export default LayoutMobile;

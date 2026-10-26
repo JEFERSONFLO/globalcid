@@ -1,0 +1,18 @@
+{
+    "driver": {
+        "name": "Carlos Mendoza",
+        "rating": 4.8,
+        "avatar": "https://randomuser.me/api/portraits/men/32.jpg",
+        "phone": "+1234567890"
+    },
+    "vehicle": {
+        "model": "Toyota Corolla",
+        "color": "Blanco",
+        "plate": "ABC-123"
+    },
+    "trip": {
+        "origin": "Av. Principal #123, Ciudad",
+        "destination": "Centro Comercial MegaPlaza, Ciudad",
+        "credits": 15
+    }
+}

@@ -1,0 +1,92 @@
+/* import type { Driver } from "../../valid-driver/types/driver.type";
+
+export const mockDrivers: Driver[] = [
+  {
+    id: 1,
+    name: "Juan Pérez",
+    status: "pending",
+    avatar: "https://randomuser.me/api/portraits/men/32.jpg",
+    date: "2023-05-15",
+    email: "juan.perez@example.com",
+    phone: "+51 987654321",
+    documents: {
+      license: "https://loremflickr.com/400/300/license",
+      soat: "https://loremflickr.com/400/300/document",
+      property: "https://loremflickr.com/400/300/ownership",
+    },
+    photos: {
+      profile: "https://randomuser.me/api/portraits/men/32.jpg",
+      carFront: "https://loremflickr.com/400/300/car,front",
+      carBack: "https://loremflickr.com/400/300/car,back",
+      carSide: "https://loremflickr.com/400/300/car,side",
+      plate: "https://loremflickr.com/400/300/licenseplate",
+    },
+    vehicleInfo: {
+      make: "Toyota",
+      model: "Corolla",
+      year: "2020",
+      plate: "ABC-1234",
+      color: "Rojo",
+    },
+    soatExpiry: "2023-12-31",
+  },
+  {
+    id: 2,
+    name: "María García",
+    status: "pending",
+    avatar: "https://randomuser.me/api/portraits/women/44.jpg",
+    date: "2023-05-16",
+    email: "maria.garcia@example.com",
+    phone: "+51 987654322",
+    documents: {
+      license: "https://loremflickr.com/400/300/license",
+      soat: "https://loremflickr.com/400/300/document",
+      property: "https://loremflickr.com/400/300/ownership",
+    },
+    photos: {
+      profile: "https://randomuser.me/api/portraits/women/44.jpg",
+      carFront: "https://loremflickr.com/400/300/car,front",
+      carBack: "https://loremflickr.com/400/300/car,back",
+      carSide: "https://loremflickr.com/400/300/car,side",
+      plate: "https://loremflickr.com/400/300/licenseplate",
+    },
+    vehicleInfo: {
+      make: "Nissan",
+      model: "Sentra",
+      year: "2019",
+      plate: "DEF-5678",
+      color: "Azul",
+    },
+    soatExpiry: "2023-06-30",
+  },
+  {
+    id: 3,
+    name: "Carlos López",
+    status: "pending",
+    avatar: "https://randomuser.me/api/portraits/men/65.jpg",
+    date: "2023-05-17",
+    email: "carlos.lopez@example.com",
+    phone: "+51 987654323",
+    documents: {
+      license: "https://loremflickr.com/400/300/license",
+      soat: "https://loremflickr.com/400/300/document",
+      property: "https://loremflickr.com/400/300/ownership",
+    },
+    photos: {
+      profile: "https://randomuser.me/api/portraits/men/65.jpg",
+      carFront: "https://loremflickr.com/400/300/car,front",
+      carBack: "https://loremflickr.com/400/300/car,back",
+      carSide: "https://loremflickr.com/400/300/car,side",
+      plate: "https://loremflickr.com/400/300/licenseplate",
+    },
+    vehicleInfo: {
+      make: "Hyundai",
+      model: "Tucson",
+      year: "2021",
+      plate: "GHI-9012",
+      color: "Blanco",
+    },
+    soatExpiry: "2024-01-15",
+  },
+];
+ */

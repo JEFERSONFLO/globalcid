@@ -1,0 +1,4 @@
+/* import VehiclePhotoUploadScreen from "@/features/Driver/Register/screen/VehiclePhotoUploadScreen";
+export default function VehiclePhotoUpload() {
+  return <VehiclePhotoUploadScreen />
+}; */

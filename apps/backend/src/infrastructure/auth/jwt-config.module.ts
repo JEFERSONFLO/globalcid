@@ -1,0 +1,27 @@
+import { Global, Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+
+@Global()
+@Module({
+  imports: [
+    JwtModule.registerAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: async (configService: ConfigService) => {
+        return {
+          secret: configService.getOrThrow<string>('JWT_SECRET'),
+          signOptions: {
+            expiresIn: Number(
+              configService.getOrThrow<string>(
+                'ACCESS_TOKEN_VALIDITY_DURATION_IN_SEC',
+              ),
+            ),
+          },
+        };
+      },
+    }),
+  ],
+  exports: [JwtModule],
+})
+export class JwtConfigModule {}

@@ -1,0 +1,93 @@
+import React from "react";
+import {
+    Alert,
+    ScrollView,
+    Text,
+    TouchableOpacity,
+    View
+} from "react-native";
+import { VehiclePhotoItem } from "../components/PhotoUpload/VehiclePhotoItem";
+import { useUploadPhoto } from "../hooks/useUploadPhoto";
+import { useVehiclePhotoManager } from "../hooks/useVehiclePhotoUpload";
+import { styles } from "../theme/upload/upload.style";
+import { PhotoRequirement } from "../types/vechiclePhoto.type";
+
+const photoRequirements: PhotoRequirement[] = [
+    { type: "back", label: "Vista trasera", required: true },
+    { type: "interior_back_seats", label: "Asientos traseros", required: false },
+    { type: "interior_front_seats", label: "Asientos delanteros", required: false },
+    { type: "front", label: "Vista frontal", required: true },
+    { type: "dashboard", label: "Tablero", required: false },
+    { type: "right_side", label: "Lateral derecho", required: true },
+    { type: "plate", label: "Placa", required: true },
+];
+
+
+const VehiclePhotoUploadScreen = () => {
+    const { photos, pickImage, takePhoto, getPhotoForType } = useVehiclePhotoManager();
+    const { upload, loading } = useUploadPhoto();
+
+
+    const handleSubmit = async () => {
+        const missing = photoRequirements
+            .filter((p) => p.required && !photos.find((ph) => ph.type === p.type))
+            .map((p) => p.label);
+
+        if (missing.length) {
+            Alert.alert("Fotos faltantes", `Faltan: ${missing.join(", ")}`);
+            return;
+        }
+
+        try {
+            // Convertir cada photo.uri a un File o FormData
+            const files = photos.map((p) => ({
+                uri: p.uri,
+                name: `${p.type}.jpg`,
+                type: "image/jpeg",
+            }));
+
+            await upload(files);
+            Alert.alert("Éxito", "Todas las fotos se han subido correctamente");
+        } catch {
+            Alert.alert("Error", "Hubo un problema al subir las fotos");
+        }
+    };
+
+
+    return (
+        <View style={styles.container}>
+            <ScrollView contentContainerStyle={styles.scrollContainer}>
+                <Text style={styles.title}>Fotos del vehículo</Text>
+                <Text style={styles.subtitle}>Sube fotos claras de tu vehículos</Text>
+
+                {photoRequirements.map((req) => (
+                    <VehiclePhotoItem
+                        key={req.type}
+                        label={req.label}
+                        required={req.required}
+                        photoUri={getPhotoForType(req.type)?.uri}
+                        onPick={() => pickImage(req.type)}
+                        onTake={() => takePhoto(req.type)}
+                        disabled={loading}
+                    />
+                ))}
+            </ScrollView>
+
+            <View style={styles.footer}>
+                <TouchableOpacity
+                    style={[styles.submitButton, loading && styles.disabledButton]}
+                    onPress={handleSubmit}
+                    disabled={loading}
+                >
+                    <Text style={styles.submitButtonText}>
+                        {loading ? "Subiendo..." : "Continuar"}
+                    </Text>
+                </TouchableOpacity>
+            </View>
+        </View>
+    );
+};
+
+
+
+export default VehiclePhotoUploadScreen;

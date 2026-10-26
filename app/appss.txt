@@ -1,0 +1,26 @@
+/* {
+  "expo": {
+    "name": "app-reservas",
+    "slug": "app-reservas",
+    "version": "1.0.0",
+    "jsEngine": "jsc",
+    "newArchEnabled": false,
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "2f734c6b-9593-4050-84b2-f3f67d645efd"
+      }
+    },
+    "owner": "fflorescuba",
+    "updates": {
+      "enabled": true
+    },
+    "android": {
+      "package": "com.fflorescuba.appreservas"
+    }
+  }
+}
+ */

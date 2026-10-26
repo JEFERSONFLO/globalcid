@@ -1,0 +1,118 @@
+import { DriverDetail } from '@/features/Driver/detailsDriver/types/DriverDetailType';
+import { Ionicons } from '@expo/vector-icons';
+import BottomSheet, { BottomSheetView } from '@gorhom/bottom-sheet';
+import { router } from 'expo-router';
+import React, { RefObject } from 'react';
+import {
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
+} from 'react-native';
+
+type Props = {
+    bottomSheetRef: RefObject<BottomSheet | null>;
+    snapPoints: (string | number)[];
+    destination: string;
+    pickup: string;
+    coords: { latitude: number; longitude: number } | null;
+    driver: DriverDetail
+
+};
+
+export default function BottomSheetViewComponent({
+    bottomSheetRef,
+    snapPoints,
+    pickup,
+    coords, driver
+}: Props) {
+    return (
+        <BottomSheet
+            ref={bottomSheetRef}
+            index={2}
+            snapPoints={snapPoints}
+            enablePanDownToClose={false}
+            backgroundStyle={styles.bottomSheetBackground}
+            handleIndicatorStyle={styles.handleIndicator}
+        >
+            <BottomSheetView>
+                <View style={styles.bottomSheetContent}>
+                    <Text style={styles.summaryTitle}>Confirmar ubicación</Text>
+                    <View style={styles.summaryRow}>
+                        <Ionicons name="navigate-outline" size={18} color="#666" />
+                        <Text style={styles.summaryText}>Ubicación actual:</Text>
+                    </View>
+                    <Text style={styles.pickupText}>{pickup}</Text>
+                    <Text style={{ color: 'black' }}>{coords?.latitude} {coords?.longitude}</Text>
+                    <TouchableOpacity
+                        style={styles.confirmButton}
+                        onPress={
+                            () => router.push({
+                                pathname: '/SelectDestination',
+                                params: {
+                                    latitude: coords?.latitude, longitude: coords?.longitude, driver: JSON.stringify(driver),
+                                }
+                            })
+                        }
+                    >
+                        <Text style={styles.confirmButtonText}>Confirmar ubicación</Text>
+
+
+                    </TouchableOpacity>
+                </View>
+            </BottomSheetView>
+        </BottomSheet>
+    );
+}
+
+const styles = StyleSheet.create({
+    bottomSheetBackground: {
+        backgroundColor: '#fff',
+        borderRadius: 20,
+    },
+    handleIndicator: {
+        backgroundColor: '#ccc',
+        width: 40,
+    },
+    bottomSheetContent: {
+        flex: 1,
+        paddingHorizontal: 20,
+        paddingTop: 15,
+        gap: 0
+    },
+    summaryTitle: {
+        fontSize: 20,
+        fontWeight: 'bold',
+        marginBottom: 20,
+        color: '#333',
+    },
+    summaryRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 10,
+    },
+    summaryText: {
+        marginLeft: 10,
+        fontSize: 16,
+        color: '#666',
+    },
+    pickupText: {
+        fontSize: 15,
+        color: '#000',
+        marginBottom: 20,
+        marginLeft: 28,
+    },
+    confirmButton: {
+        backgroundColor: 'black',
+        padding: 16,
+        borderRadius: 10,
+        alignItems: 'center',
+        marginTop: 20,
+        marginBottom: 20
+    },
+    confirmButtonText: {
+        color: '#fff',
+        fontSize: 18,
+        fontWeight: 'bold',
+    },
+});

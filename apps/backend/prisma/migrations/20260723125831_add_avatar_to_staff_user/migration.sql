@@ -1,0 +1,4 @@
+-- AlterTable
+ALTER TABLE "StaffUser" ADD COLUMN     "avatar" TEXT,
+ADD COLUMN     "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ADD COLUMN     "expires_at" TIMESTAMP(3);

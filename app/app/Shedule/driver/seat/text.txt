@@ -1,0 +1,73 @@
+  {/* Distribución de asientos con marco de auto */}
+        <View style={styles.seatsSection}>
+          <Text style={styles.sectionTitle}>Distribución del vehículo</Text>
+
+          <View style={styles.carFrame}>
+            {/* Fila 1: conductor + copiloto */}
+            <View style={styles.row}>
+              <View style={[styles.seat, styles.driverSeat]}>
+                <MaterialCommunityIcons
+                  name="steering"
+                  size={22}
+                  color="#000"
+                />
+              </View>
+
+              <TouchableOpacity
+                style={getSeatStyle(seats[0])}
+                onPress={() => handleSeatPress(seats[0].name)}
+                disabled={!seats[0].isAvailable}
+              >
+                <Armchair size={22} color={getSeatIconColor(seats[0])} />
+                <Text
+                  style={[
+                    styles.seatLabel,
+                    seats[0].isSelected && { color: "#fff" },
+                    !seats[0].isAvailable && { color: "#ffffffff" },
+                  ]}
+                >
+                  {seats[0].name}
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Fila 2: tres asientos traseros */}
+            <View style={styles.row}>
+              {seats.slice(1, 4).map((seat) => (
+                <TouchableOpacity
+                  key={seat.name}
+                  style={getSeatStyle(seat)}
+                  onPress={() => handleSeatPress(seat.name)}
+                  disabled={!seat.isAvailable}
+                >
+                  <Armchair size={22} color={getSeatIconColor(seat)} />
+                  <Text
+                    style={[
+                      styles.seatLabel,
+                      seat.isSelected && { color: "#fff" },
+                      !seat.isAvailable && { color: "#ffffffff" },
+                    ]}
+                  >
+                    {seat.name}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </View>
+
+          {/* Leyenda */}
+          <View style={styles.legend}>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendColor, styles.legendAvailable]} />
+              <Text style={styles.legendText}>Disponible</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendColor, styles.legendSelected]} />
+              <Text style={styles.legendText}>Seleccionado</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendColor, styles.legendUnavailable]} />
+              <Text style={styles.legendText}>Ocupado</Text>
+            </View>
+          </View>
+        </View>

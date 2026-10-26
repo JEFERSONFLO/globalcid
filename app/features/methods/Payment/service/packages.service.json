@@ -1,0 +1,30 @@
+[
+  {
+    "id": "100",
+    "name": "Paquete Básico",
+    "description": "3 viajes, 100 créditos, sin bonus",
+    "credits": 100,
+    "price": 10.0
+  },
+  {
+    "id": "200",
+    "name": "Paquete Intermedio",
+    "description": "6 viajes, 200 créditos, 10 créditos bonus",
+    "credits": 200,
+    "price": 18.0
+  },
+  {
+    "id": "350",
+    "name": "Paquete Avanzado",
+    "description": "10 viajes, 350 créditos, 25 créditos bonus",
+    "credits": 350,
+    "price": 30.0
+  },
+  {
+    "id": "500",
+    "name": "Paquete Premium",
+    "description": "15 viajes, 500 créditos, 50 créditos bonus",
+    "credits": 500,
+    "price": 40.0
+  }
+]

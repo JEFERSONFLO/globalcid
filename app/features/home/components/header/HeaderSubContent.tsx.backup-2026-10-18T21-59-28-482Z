@@ -1,0 +1,168 @@
+import { colors } from "@/theme/colors"; // 👈 importamos paleta
+import { useLogout } from "@/features/user/hooks/useLogout";
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import React, { useState } from "react";
+import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import Score from "./Score";
+
+export default function HeaderSubcontent() {
+    const [showDropdown, setShowDropdown] = useState(false);
+    const { postLogout, loading: logoutLoading } = useLogout();
+    const toggleDropdown = () => {
+        setShowDropdown(!showDropdown);
+    };
+    return (
+        <View style={styles.headerSubcontent}>
+            <View>
+                <Text style={[styles.title, styles.titleSubcontent]}>Score</Text>
+                <Score />
+            </View>
+
+            <View style={{ position: "relative", marginLeft: "auto" }}>
+                <TouchableOpacity
+                    style={[styles.headerIcon, styles.headerIconPrimary]}
+                    onPress={toggleDropdown}
+                >
+                    <Ionicons name="menu-outline" size={20} color={colors.light} />
+                </TouchableOpacity>
+                {showDropdown && (
+                    <View style={styles.dropdown}>
+                        <TouchableOpacity
+                            style={styles.optionDropdown}
+                            onPress={() => router.push("/(tabs)/mod/passenger/profile/profile")}
+                        >
+                            <Ionicons
+                                name="person-circle-outline"
+                                size={18}
+                                color={colors.primary}
+                                style={{ marginRight: 8 }}
+                            />
+                            <Text style={styles.optionDropdownText}>Perfil</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={styles.optionDropdown}
+                            onPress={() => router.push("/paymentmethodsScreen")}
+                        >
+                            <Ionicons
+                                name="card-outline"
+                                size={18}
+                                color={colors.primary}
+                                style={{ marginRight: 8 }}
+                            />
+                            <Text style={styles.optionDropdownText}>Recargar créditos</Text>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                            style={styles.optionDropdown}
+                            onPress={() => router.push("/SubscriptionCard.Screen")}
+                        >
+                            <Ionicons
+                                name="card-outline"
+                                size={18}
+                                color={colors.primary}
+                                style={{ marginRight: 8 }}
+                            />
+                            <Text style={styles.optionDropdownText}>Suscripción</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                            style={styles.optionDropdown}
+                            onPress={postLogout}
+                            disabled={logoutLoading}
+                        >
+                            <Ionicons
+                                name="log-out-outline"
+                                size={18}
+                                color={colors.primary}
+                                style={{ marginRight: 8 }}
+                            />
+                            <Text style={styles.optionDropdownText}>Cerrar sesión</Text>
+                        </TouchableOpacity>
+                    </View>
+                )}
+            </View>
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    headerSubcontent: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingInline: 24,
+        marginTop: 64,
+    },
+
+    title: {
+        fontWeight: "500",
+    },
+    titleContent: {
+        color: colors.dark,
+    },
+    titleSubcontent: {
+        color: colors.light,
+    },
+
+    subtitle: {
+        fontSize: 32,
+        fontWeight: "bold",
+    },
+    subtitleContent: {
+        color: colors.dark,
+    },
+    subtitleSubcontent: {
+        color: colors.light,
+    },
+
+    textsSubcontent: {
+        flexDirection: "row",
+        alignItems: "center",
+    },
+
+    headerIcon: {
+        alignItems: "center",
+        justifyContent: "center",
+        width: 40,
+        height: 40,
+        marginLeft: "auto",
+        borderRadius: 9999,
+        borderWidth: 1,
+    },
+
+    headerIconPrimary: {
+        borderColor: colors.primary,
+    },
+
+    dropdown: {
+        position: "absolute",
+        top: 30,
+        right: 10,
+        backgroundColor: colors.white,
+        borderRadius: 16,
+        elevation: 5,
+        shadowColor: colors.black,
+        shadowOpacity: 0.2,
+        shadowRadius: 4,
+        shadowOffset: { width: 0, height: 2 },
+        minWidth: 190,
+        paddingVertical: 10,
+    },
+
+    optionDropdown: {
+        paddingVertical: 10,
+        paddingHorizontal: 20,
+        borderBottomColor: colors.light,
+        borderBottomWidth: 1,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+    },
+    optionDropdownText: {
+        width: "100%",
+        color: colors.dark,
+        fontSize: 16,
+        fontWeight: "500",
+    },
+});

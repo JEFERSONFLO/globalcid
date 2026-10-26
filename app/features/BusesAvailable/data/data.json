@@ -1,0 +1,88 @@
+[
+  {
+    "id": "1",
+    "type": "Bus Ejecutivo",
+    "departure": "Lima",
+    "arrival": "Trujillo",
+    "price": "S/ 60.00",
+    "seats": 40,
+    "departureTime": "22:00",
+    "arrivalTime": "06:00",
+    "rating": 4.5,
+    "terminalSalida": "Terminal Norte - Av. Túpac Amaru 250",
+    "terminalLlegada": "Terminal Trujillo - Av. América Norte 285",
+    "servicios": [
+      "Wi-Fi",
+      "Aire Acondicionado",
+      "Baño",
+      "TV",
+      "Comida",
+      "Enchufes",
+      "Asientos reclinables"
+    ],
+    "image": [
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg"
+    ],
+    "equipajePermitido": true,
+    "asientosDisponibles": 15
+  },
+  {
+    "id": "2",
+    "type": "Bus Cama",
+    "departure": "Lima",
+    "arrival": "Trujillo",
+    "price": "S/ 80.00",
+    "seats": 30,
+    "departureTime": "23:30",
+    "arrivalTime": "07:30",
+    "rating": 4.8,
+    "terminalSalida": "Terminal Plaza Norte - Av. Hernando Lavalle 250",
+    "terminalLlegada": "Terminal Trujillo - Av. España 175",
+    "servicios": [
+      "Wi-Fi",
+      "Aire Acondicionado",
+      "Baño",
+      "Asiento Cama",
+      "Cena",
+      "Manta",
+      "Almohada",
+      "Entretenimiento a bordo"
+    ],
+    "image": [
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg"
+    ],
+    "equipajePermitido": true,
+    "asientosDisponibles": 8
+  },
+  {
+    "id": "3",
+    "type": "Bus Semi Cama",
+    "departure": "Lima",
+    "arrival": "Trujillo",
+    "price": "S/ 45.00",
+    "seats": 45,
+    "departureTime": "21:00",
+    "arrivalTime": "05:00",
+    "rating": 4.2,
+    "terminalSalida": "Terminal Yerbateros - Av. Carlos Izaguirre 125",
+    "terminalLlegada": "Terminal Trujillo - Av. Larco 1235",
+    "servicios": ["Aire Acondicionado", "Baño", "Asientos semi-reclinables"],
+    "image": [
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg",
+      "https://aap.org.pe/wp-content/uploads/2018/10/Scania-2-chiki.jpg"
+    ],
+    "equipajePermitido": false,
+    "asientosDisponibles": 22
+  }
+]

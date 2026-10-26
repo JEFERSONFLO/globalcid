@@ -1,0 +1,558 @@
+import OptionsModal from "@/components/OptionsModal";
+import { colors } from "@/theme/colors";
+import { Ionicons } from "@expo/vector-icons";
+import * as ImagePicker from "expo-image-picker";
+import React, { useState } from "react";
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
+} from "react-native";
+import { styles } from "../styles/styles.register";
+
+type DocumentType = "SOAT" | "LICENSE" | "PROPERTY_CARD" | "TECHNICAL_REVIEW";
+
+type DocumentData = {
+  type: DocumentType;
+  uri: string;
+  name: string;
+  documentNumber: string;
+};
+
+type DocumentVehicleStepProps = {
+  onComplete: (documents: DocumentData[]) => void;
+};
+
+const DocumentVehicleStep = ({ onComplete }: DocumentVehicleStepProps) => {
+  const [documents, setDocuments] = useState<
+    Record<DocumentType, DocumentData | null>
+  >({
+    SOAT: null,
+    LICENSE: null,
+    PROPERTY_CARD: null,
+    TECHNICAL_REVIEW: null,
+  });
+
+  const [uploading, setUploading] = useState<DocumentType | null>(null);
+  const [selectedDocument, setSelectedDocument] = useState<DocumentType | null>(
+    null
+  );
+  const [documentNumber, setDocumentNumber] = useState("");
+  const [showCameraOptions, setShowCameraOptions] = useState(false);
+  const [showDocumentNumberModal, setShowDocumentNumberModal] = useState(false);
+
+  const documentTypes: {
+    type: DocumentType;
+    title: string;
+    description: string;
+    icon: string;
+    placeholder: string;
+  }[] = [
+    {
+      type: "SOAT",
+      title: "SOAT",
+      description: "Seguro Obligatorio de Accidentes de Tránsito",
+      icon: "document-text",
+      placeholder: "Número de póliza SOAT",
+    },
+    {
+      type: "LICENSE",
+      title: "Licencia de Conducir",
+      description: "Licencia de conducir vigente",
+      icon: "card",
+      placeholder: "Número de licencia",
+    },
+    {
+      type: "PROPERTY_CARD",
+      title: "Tarjeta de Propiedad",
+      description: "Documento que acredita la propiedad del vehículo",
+      icon: "business",
+      placeholder: "Número de tarjeta",
+    },
+    {
+      type: "TECHNICAL_REVIEW",
+      title: "Revisión Técnica",
+      description: "Certificado de revisión técnica vigente",
+      icon: "checkmark-circle",
+      placeholder: "Número de certificado",
+    },
+  ];
+
+  const requestPermissions = async () => {
+    const { status: cameraStatus } =
+      await ImagePicker.requestCameraPermissionsAsync();
+    const { status: libraryStatus } =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+    if (cameraStatus !== "granted" || libraryStatus !== "granted") {
+      Alert.alert(
+        "Permisos necesarios",
+        "Necesitamos acceso a la cámara y galería para subir documentos"
+      );
+      return false;
+    }
+    return true;
+  };
+
+  const takePhoto = async () => {
+    const hasPermission = await requestPermissions();
+    if (!hasPermission) return;
+
+    try {
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+      });
+
+      if (!result.canceled) {
+        handleImageSelection(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error("Error taking photo:", error);
+      Alert.alert("Error", "No se pudo tomar la foto");
+    }
+    setShowCameraOptions(false);
+  };
+
+  const pickFromGallery = async () => {
+    const hasPermission = await requestPermissions();
+    if (!hasPermission) return;
+
+    try {
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [4, 3],
+        quality: 0.8,
+      });
+
+      if (!result.canceled) {
+        handleImageSelection(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error("Error picking image:", error);
+      Alert.alert("Error", "No se pudo seleccionar la imagen");
+    }
+    setShowCameraOptions(false);
+  };
+
+  const handleImageSelection = (uri: string) => {
+    if (!selectedDocument) return;
+
+    setUploading(selectedDocument);
+
+    // Simular proceso de upload
+    setTimeout(() => {
+      const newDocument: DocumentData = {
+        type: selectedDocument,
+        uri: uri,
+        name: `${selectedDocument}_${Date.now()}.jpg`,
+        documentNumber: "", // número vacío al inicio
+      };
+
+      setDocuments((prev) => ({ ...prev, [selectedDocument]: newDocument }));
+      setUploading(null);
+
+      // 👉 abrir modal de número inmediatamente después de subir la foto
+      setShowDocumentNumberModal(true);
+    }, 1000);
+  };
+
+  const openDocumentOptions = (documentType: DocumentType) => {
+    setSelectedDocument(documentType);
+    setShowCameraOptions(true);
+  };
+
+  const openDocumentNumberModal = (documentType: DocumentType) => {
+    setSelectedDocument(documentType);
+    setDocumentNumber(documents[documentType]?.documentNumber || "");
+    setShowDocumentNumberModal(true);
+  };
+
+  const removeDocument = (documentType: DocumentType) => {
+    Alert.alert(
+      "Eliminar documento",
+      "¿Estás seguro de que quieres eliminar este documento?",
+      [
+        { text: "Cancelar", style: "cancel" },
+        {
+          text: "Eliminar",
+          style: "destructive",
+          onPress: () =>
+            setDocuments((prev) => ({ ...prev, [documentType]: null })),
+        },
+      ]
+    );
+  };
+
+  const allDocumentsUploaded = Object.values(documents).every(
+    (doc) => doc !== null && doc.documentNumber.trim() !== ""
+  );
+
+  const handleSubmit = () => {
+    if (allDocumentsUploaded) {
+      onComplete(Object.values(documents).filter(Boolean) as DocumentData[]);
+    } else {
+      Alert.alert(
+        "Documentos incompletos",
+        "Por favor completa todos los documentos con sus números antes de continuar."
+      );
+    }
+  };
+
+  const getDocumentName = (type: DocumentType) => {
+    return documentTypes.find((doc) => doc.type === type)?.title || type;
+  };
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {/* Encabezado */}
+        <View style={styles.header}>
+          <View style={styles.iconContainer}>
+            <Ionicons name="document-attach" size={28} color={colors.primary} />
+          </View>
+          <Text style={styles.title}>Documentación del Vehículo</Text>
+          <Text style={styles.subtitle}>
+            Sube los documentos requeridos para tu vehículo
+          </Text>
+        </View>
+
+        {/* Progreso */}
+        <View style={styles.progressContainer}>
+          <Text style={styles.progressText}>
+            {
+              Object.values(documents).filter(
+                (doc) => doc !== null && doc.documentNumber.trim() !== ""
+              ).length
+            }{" "}
+            de {documentTypes.length} documentos completos
+          </Text>
+          <View style={styles.progressBar}>
+            <View
+              style={[
+                styles.progressFill,
+                {
+                  width: `${
+                    (Object.values(documents).filter(
+                      (doc) => doc !== null && doc.documentNumber.trim() !== ""
+                    ).length /
+                      documentTypes.length) *
+                    100
+                  }%`,
+                },
+              ]}
+            />
+          </View>
+        </View>
+
+        {/* Lista de documentos */}
+        {documentTypes.map((doc) => {
+          const document = documents[doc.type];
+          const isUploading = uploading === doc.type;
+          const isComplete =
+            document &&
+            document.uri.trim() !== "" &&
+            document.documentNumber.trim() !== "";
+
+          return (
+            <View
+              key={doc.type}
+              style={[
+                styles.documentCard,
+                isComplete && styles.documentCardComplete,
+              ]}
+            >
+              <View style={styles.documentInfo}>
+                <View
+                  style={[
+                    styles.documentIcon,
+                    isComplete && styles.documentIconComplete,
+                  ]}
+                >
+                  <Ionicons
+                    name={doc.icon as any}
+                    size={24}
+                    color={isComplete ? colors.white : colors.primary}
+                  />
+                </View>
+                <View style={styles.documentText}>
+                  <Text style={styles.documentTitle}>{doc.title}</Text>
+                  <Text style={styles.documentDescription}>
+                    {doc.description}
+                  </Text>
+
+                  {/* 👉 Solo mostrar "Agregar número" si ya hay foto */}
+                  {document?.uri && !document.documentNumber ? (
+                    <TouchableOpacity
+                      onPress={() => openDocumentNumberModal(doc.type)}
+                      style={styles.addNumberButton}
+                    >
+                      <Text style={styles.addNumberText}>+ Agregar número</Text>
+                    </TouchableOpacity>
+                  ) : null}
+
+                  {document?.documentNumber ? (
+                    <Text style={styles.documentNumber}>
+                      Número: {document.documentNumber}
+                    </Text>
+                  ) : null}
+                </View>
+              </View>
+
+              {document && document.uri ? (
+                <View style={styles.documentActions}>
+                  <TouchableOpacity
+                    onPress={() => openDocumentNumberModal(doc.type)}
+                    style={styles.editButton}
+                  >
+                    <Ionicons name="pencil" size={20} color={colors.primary} />
+                  </TouchableOpacity>
+                  <View style={styles.documentPreview}>
+                    <Image
+                      source={{ uri: document.uri }}
+                      style={styles.documentImage}
+                    />
+                    <TouchableOpacity
+                      style={styles.removeButton}
+                      onPress={() => removeDocument(doc.type)}
+                      disabled={isUploading}
+                    >
+                      <Ionicons
+                        name="close-circle"
+                        size={24}
+                        color={colors.error}
+                      />
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              ) : (
+                <TouchableOpacity
+                  style={[
+                    styles.uploadButton,
+                    isUploading && styles.uploadButtonDisabled,
+                  ]}
+                  onPress={() => openDocumentOptions(doc.type)}
+                  disabled={isUploading}
+                >
+                  {isUploading ? (
+                    <ActivityIndicator size="small" color={colors.white} />
+                  ) : (
+                    <>
+                      <Ionicons
+                        name="cloud-upload"
+                        size={20}
+                        color={colors.white}
+                      />
+                      <Text style={styles.uploadButtonText}>Subir</Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+              )}
+            </View>
+          );
+        })}
+
+        {/* Información adicional */}
+        <View style={styles.infoContainer}>
+          <Ionicons
+            name="information-circle-outline"
+            size={18}
+            color={colors.info}
+            style={{ marginRight: 8 }}
+          />
+          <Text style={styles.infoText}>
+            Asegúrate de que los documentos estén vigentes, sean claramente
+            visibles y que ingreses correctamente los números de documento.
+          </Text>
+        </View>
+
+        {/* Botón de Continuar */}
+        <TouchableOpacity
+          onPress={handleSubmit}
+          style={[
+            styles.submitButton,
+            !allDocumentsUploaded && styles.submitButtonDisabled,
+          ]}
+          disabled={!allDocumentsUploaded || uploading !== null}
+        >
+          <Text style={styles.submitButtonText}>
+            {uploading ? "Subiendo..." : "Continuar"}
+          </Text>
+          {!uploading && (
+            <Ionicons name="arrow-forward" size={20} color={colors.white} />
+          )}
+        </TouchableOpacity>
+      </ScrollView>
+
+      {/* Modal para opciones de cámara */}
+      <OptionsModal
+        visible={showCameraOptions}
+        onClose={() => setShowCameraOptions(false)}
+        title="Seleccionar foto de documento"
+        options={[
+          {
+            label: "Tomar foto",
+            icon: <Ionicons name="camera" size={24} color={colors.primary} />,
+            onPress: () => takePhoto(),
+          },
+          {
+            label: "Elegir de la galería",
+            icon: <Ionicons name="images" size={24} color={colors.primary} />,
+            onPress: () => pickFromGallery(),
+          },
+        ]}
+      />
+
+      {/* Modal para número de documento */}
+      <Modal
+        visible={showDocumentNumberModal}
+        transparent={true}
+        animationType="slide"
+        onRequestClose={() => setShowDocumentNumberModal(false)}
+      >
+        <TouchableWithoutFeedback
+          onPress={() => setShowDocumentNumberModal(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <TouchableWithoutFeedback>
+              <View style={styles.documentNumberModal}>
+                <Text style={styles.modalTitle}>
+                  {selectedDocument
+                    ? getDocumentName(selectedDocument)
+                    : "Documento"}
+                </Text>
+                <Text style={styles.modalSubtitle}>
+                  {
+                    documentTypes.find((doc) => doc.type === selectedDocument)
+                      ?.placeholder
+                  }
+                </Text>
+
+                <TextInput
+                  style={styles.documentNumberInput}
+                  placeholder="Ingresa el número del documento"
+                  value={documentNumber}
+                  onChangeText={setDocumentNumber}
+                  placeholderTextColor={colors.mediumGray}
+                  autoCapitalize="characters"
+                />
+
+                <View style={styles.modalButtons}>
+                  <TouchableOpacity
+                    style={styles.modalCancelButton}
+                    onPress={() => {
+                      setShowDocumentNumberModal(false);
+
+                      setDocumentNumber("");
+                    }}
+                  >
+                    <Text style={styles.modalCancelText}>Cancelar</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={[
+                      styles.modalConfirmButton,
+                      !documentNumber.trim() &&
+                        styles.modalConfirmButtonDisabled,
+                    ]}
+                    onPress={() => {
+                      if (selectedDocument) {
+                        setDocuments((prev) => ({
+                          ...prev,
+                          [selectedDocument]: prev[selectedDocument]
+                            ? {
+                                ...prev[selectedDocument]!,
+                                documentNumber: documentNumber,
+                              }
+                            : {
+                                type: selectedDocument,
+                                uri: "",
+                                name: "",
+                                documentNumber: documentNumber,
+                              },
+                        }));
+                      }
+                      setShowDocumentNumberModal(false);
+                      setDocumentNumber("");
+                    }}
+                    disabled={!documentNumber.trim()}
+                  >
+                    <Text style={styles.modalConfirmText}>Guardar</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
+      </Modal>
+    </KeyboardAvoidingView>
+  );
+};
+
+export default DocumentVehicleStep;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

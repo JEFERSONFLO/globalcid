@@ -1,0 +1,40 @@
+import { useWallet } from "@/context/WalletContext";
+import { colors } from "@/theme/colors";
+import { StyleSheet, View } from "react-native";
+import Avatar from "@/features/user/components/Avatar";
+import Wallet from "./Wallet";
+
+export default function HeaderContent() {
+    const {
+        amount,
+        credits,
+        loading: walletLoading,
+        errorMessage,
+        subscription,
+        isSubscribed,
+    } = useWallet();
+    return (
+        <View style={styles.headerContent}>
+            <Avatar />
+            <Wallet
+                amount={amount!}
+                credits={credits!}
+                loading={walletLoading}
+                errorMessage={errorMessage}
+                subscription={subscription}
+                isSubscribed={isSubscribed}
+            />
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    headerContent: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        backgroundColor: colors.white,
+        padding: 24,
+        borderRadius: 16,
+    },
+});

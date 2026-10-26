@@ -1,0 +1,80 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: login.load.test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 30 max VUs, 40s max duration (incl. graceful stop):
+              * default: 30 looping VUs for 10s (gracefulStop: 30s)
+
+
+running (01.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+default   [  10% ] 30 VUs  01.0s/10s
+
+running (02.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+default   [  20% ] 30 VUs  02.0s/10s
+
+running (03.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+default   [  30% ] 30 VUs  03.0s/10s
+
+running (04.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+default   [  40% ] 30 VUs  04.0s/10s
+
+running (05.0s), 30/30 VUs, 30 complete and 0 interrupted iterations
+default   [  50% ] 30 VUs  05.0s/10s
+
+running (06.0s), 30/30 VUs, 30 complete and 0 interrupted iterations
+default   [  60% ] 30 VUs  06.0s/10s
+
+running (07.0s), 30/30 VUs, 30 complete and 0 interrupted iterations
+default   [  70% ] 30 VUs  07.0s/10s
+
+running (08.0s), 30/30 VUs, 60 complete and 0 interrupted iterations
+default   [  80% ] 30 VUs  08.0s/10s
+
+running (09.0s), 30/30 VUs, 60 complete and 0 interrupted iterations
+default   [  90% ] 30 VUs  09.0s/10s
+
+running (10.0s), 30/30 VUs, 60 complete and 0 interrupted iterations
+default   [ 100% ] 30 VUs  10.0s/10s
+
+running (11.0s), 30/30 VUs, 60 complete and 0 interrupted iterations
+default ↓ [ 100% ] 30 VUs  10s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 180    16.136884/s
+    checks_succeeded...: 83.33% 150 out of 180
+    checks_failed......: 16.66% 30 out of 180
+
+    ✓ status is 201
+    ✗ login < 3000ms
+      ↳  66% — ✓ 60 / ✗ 30
+
+    HTTP
+    http_req_duration..............: avg=2.71s min=2.31s med=2.35s max=3.48s p(90)=3.44s p(95)=3.47s
+      { expected_response:true }...: avg=2.71s min=2.31s med=2.35s max=3.48s p(90)=3.44s p(95)=3.47s
+    http_req_failed................: 0.00% 0 out of 90
+    http_reqs......................: 90    8.068442/s
+
+    EXECUTION
+    iteration_duration.............: avg=3.71s min=3.31s med=3.35s max=4.48s p(90)=4.44s p(95)=4.47s
+    iterations.....................: 90    8.068442/s
+    vus............................: 30    min=30      max=30
+    vus_max........................: 30    min=30      max=30
+
+    NETWORK
+    data_received..................: 51 kB 4.5 kB/s
+    data_sent......................: 17 kB 1.5 kB/s
+
+
+
+
+running (11.2s), 00/30 VUs, 90 complete and 0 interrupted iterations
+default ✓ [ 100% ] 30 VUs  10s

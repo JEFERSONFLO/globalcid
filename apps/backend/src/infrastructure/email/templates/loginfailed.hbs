@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Intento fallido de inicio de sesión</title>
+</head>
+<body style="font-family: Arial, sans-serif; background: #f9f9f9; padding: 20px;">
+  <div style="max-width: 600px; margin: auto; background: #fff; border-radius: 8px; padding: 20px; box-shadow: 0 4px 10px rgba(0,0,0,0.1);">
+    <h2 style="color: #E53935;">⚠️ Alerta: Intento fallido de inicio de sesión</h2>
+    <p>Hola <b>{{email}}</b>,</p>
+    <p>Alguien intentó acceder a tu cuenta de <b>App Reservas</b>, pero introdujo una contraseña incorrecta.</p>
+
+    <ul>
+      <li><b>Dirección IP:</b> {{ip}}</li>
+      <li><b>Navegador:</b> {{userAgent}}</li>
+      <li><b>Fecha:</b> {{date}}</li>
+    </ul>
+
+    <p>Si fuiste tú, asegúrate de escribir bien tu contraseña.  
+    Si <b>no reconoces este intento</b>, es posible que alguien esté intentando entrar en tu cuenta. Te recomendamos <a href="http://localhost:3000/auth/recover-password">cambiar tu contraseña</a> lo antes posible.</p>
+
+    <hr style="margin-top: 20px;">
+    <p style="font-size: 12px; color: #666;">Este es un correo automático, por favor no respondas.</p>
+  </div>
+</body>
+</html>

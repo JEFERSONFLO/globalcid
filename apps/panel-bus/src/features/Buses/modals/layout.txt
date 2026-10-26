@@ -1,0 +1,83 @@
+/* ---------- Componente FloorLayout ---------- */
+const FloorLayout = memo(
+    ({
+        floor,
+        rows,
+        columns,
+        specialSeats,
+        toggleSpecialSeat,
+        seatsTotal,
+        seatsRenderedSoFar,
+    }: {
+        floor: number;
+        rows: number;
+        columns: number;
+        specialSeats: string[];
+        toggleSpecialSeat: (row: number, col: number, floor: number) => void;
+        seatsTotal: number;
+        seatsRenderedSoFar: number;
+    }) => {
+        let seatsCount = seatsRenderedSoFar;
+
+        return (
+            <Box>
+                {/* Asientos principales */}
+                {Array.from({ length: rows }).map((_, r) => (
+                    <Box
+                        key={`row-${r}`}
+                        sx={{
+                            display: "flex",
+                            flexDirection: "row",
+                            justifyContent: "center",
+                            mb: 0.5,
+                        }}
+                    >
+                        {Array.from({ length: columns }).map((_, c) => {
+                            if (seatsCount >= seatsTotal) return null;
+
+                            seatsCount++;
+                            const seatId = `${floor}-${r + 1}-${c + 1}`;
+                            const isSpecial = specialSeats.includes(seatId);
+                            return (
+                                <Seat
+                                    key={seatId}
+                                    seatId={seatId}
+                                    isSpecial={isSpecial}
+                                    onToggle={() => toggleSpecialSeat(r + 1, c + 1, floor)}
+                                />
+                            );
+                        })}
+                    </Box>
+                ))}
+
+                {/* Asientos traseros (máx 2) */}
+                {seatsCount < seatsTotal && (
+                    <Box
+                        sx={{
+                            display: "flex",
+                            justifyContent: "center",
+                            mt: 1,
+                        }}
+                    >
+                        {Array.from({ length: Math.min(2, seatsTotal - seatsCount) }).map((_, i) => {
+                            seatsCount++;
+                            const seatId = `${floor}-rear-${i + 1}`;
+                            const isSpecial = specialSeats.includes(seatId);
+                            return (
+                                <Seat
+                                    key={seatId}
+                                    seatId={seatId}
+                                    isSpecial={isSpecial}
+                                    onToggle={() => toggleSpecialSeat(rows + 1, i + 1, floor)}
+                                />
+                            );
+                        })}
+                    </Box>
+                )}
+            </Box>
+        );
+    }
+);
+
+
+FloorLayout.displayName = "FloorLayout";

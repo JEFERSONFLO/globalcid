@@ -1,0 +1,38 @@
+[
+  {
+    "id": "1",
+    "passengerName": "Ana Martínez",
+    "pickup": "Calle Gran Vía 45",
+    "destination": "Aeropuerto Internacional",
+    "fare": "$22.50",
+    "time": "18 min",
+    "distance": "7.3 km",
+    "rating": 4.7,
+    "paymentMethod": "Tarjeta",
+    "estimatedArrival": "3 min"
+  },
+  {
+    "id": "2",
+    "passengerName": "Carlos López",
+    "pickup": "Avenida Central 78",
+    "destination": "Estación de Tren",
+    "fare": "$12.80",
+    "time": "12 min",
+    "distance": "5.1 km",
+    "rating": 4.8,
+    "paymentMethod": "Tarjeta",
+    "estimatedArrival": "5 min"
+  },
+  {
+    "id": "3",
+    "passengerName": "Laura Sánchez",
+    "pickup": "Plaza Mayor 22",
+    "destination": "Hospital General",
+    "fare": "$9.40",
+    "time": "8 min",
+    "distance": "3.5 km",
+    "rating": 4.9,
+    "paymentMethod": "Efectivo",
+    "estimatedArrival": "2 min"
+  }
+]

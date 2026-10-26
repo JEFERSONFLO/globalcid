@@ -1,0 +1,61 @@
+// src/routes/protectedRoutes.tsx
+import React from "react";
+import NoPermission from "../components/NoPermission";
+/* import ConfigPage from "../features/config/pages/ConfigPage"; */
+import DriverVerificationPanel from "../features/drivers/valid-driver/pages/DriverVerificationPanel";
+import NotificationsView from "../features/Notification/pages/NotificationCenter";
+import AddAdmin from "../features/users/add-admin/AddAdmin";
+import AdminPage from "../features/users/admin/pages/AdminPage";
+import UsersPage from "../features/users/all-users/pages/UserPage";
+import DashboardPage from "../features/dashboard/pages/DashboardPage";
+import { useCheckPermission } from "../hooks/useCheckPermission";
+import RatingsPage from "../features/ratings/page/RatingsPage";
+
+// Placeholder temporal
+const Placeholder = ({ label }: { label: string }) => (
+  <div className="p-6 text-xl">{label}</div>
+);
+
+// 🔒 Función auxiliar para rutas protegidas
+const ProtectedRoute =
+  (Component: React.ComponentType, permission: string) => () => {
+    const { data, isError } = useCheckPermission(permission);
+
+    if (isError || !data?.success) return <NoPermission />;
+
+    return <Component />;
+  };
+
+// ✅ Rutas protegidas
+export const DashboardRouteElement = ProtectedRoute(
+  DashboardPage,
+  "view_dashboard"
+);
+/* export const ConfigRouteElement = ProtectedRoute(ConfigPage, "view_config"); */
+export const ReportsRouteElement = ProtectedRoute(
+  () => <Placeholder label="Reportes" />,
+  "view_reports"
+);
+export const UsersRouteElement = ProtectedRoute(UsersPage, "view_users");
+export const AdminsRouteElement = ProtectedRoute(AdminPage, "view_admin");
+export const AddAdminRouteElement = ProtectedRoute(AddAdmin, "add_admin");
+export const DriversRouteElement = ProtectedRoute(
+  DriverVerificationPanel,
+  "view_drivers"
+);
+export const ReservationsRouteElement = ProtectedRoute(
+  () => <Placeholder label="Reservas" />,
+  "view_reservations"
+);
+export const RatingsRouteElement = ProtectedRoute(
+  () => <RatingsPage />,
+  "view_ratings"
+);
+export const NotificationsRouteElement = ProtectedRoute(
+  NotificationsView,
+  "view_notifications"
+);
+export const AnalyticsRouteElement = ProtectedRoute(
+  () => <Placeholder label="Analítica" />,
+  "view_analytics"
+);

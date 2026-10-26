@@ -1,0 +1,132 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: register.load.test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 390 max VUs, 40s max duration (incl. graceful stop):
+              * default: 390 looping VUs for 10s (gracefulStop: 30s)
+
+
+running (00.9s), 390/390 VUs, 0 complete and 0 interrupted iterations
+default   [   9% ] 390 VUs  00.9s/10s
+
+running (01.9s), 390/390 VUs, 0 complete and 0 interrupted iterations
+default   [  19% ] 390 VUs  01.9s/10s
+
+running (02.9s), 390/390 VUs, 0 complete and 0 interrupted iterations
+default   [  29% ] 390 VUs  02.9s/10s
+
+running (03.9s), 390/390 VUs, 150 complete and 0 interrupted iterations
+default   [  39% ] 390 VUs  03.9s/10s
+
+running (04.9s), 390/390 VUs, 150 complete and 0 interrupted iterations
+default   [  49% ] 390 VUs  04.9s/10s
+
+running (05.9s), 390/390 VUs, 150 complete and 0 interrupted iterations
+default   [  59% ] 390 VUs  05.9s/10s
+
+running (06.9s), 390/390 VUs, 237 complete and 0 interrupted iterations
+default   [  69% ] 390 VUs  06.9s/10s
+
+running (07.9s), 390/390 VUs, 237 complete and 0 interrupted iterations
+default   [  79% ] 390 VUs  07.9s/10s
+
+running (08.9s), 390/390 VUs, 237 complete and 0 interrupted iterations
+default   [  89% ] 390 VUs  08.9s/10s
+
+running (09.9s), 390/390 VUs, 256 complete and 0 interrupted iterations
+default   [  99% ] 390 VUs  09.9s/10s
+
+running (10.9s), 390/390 VUs, 256 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (11.9s), 390/390 VUs, 256 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (12.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (13.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (14.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (15.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (16.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (17.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (18.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (19.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (20.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (21.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (22.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (23.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (24.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (25.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (26.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+running (27.9s), 371/390 VUs, 275 complete and 0 interrupted iterations
+default ↓ [ 100% ] 390 VUs  10s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 1292   44.939973/s
+    checks_succeeded...: 50.00% 646 out of 1292
+    checks_failed......: 50.00% 646 out of 1292
+
+    ✗ status is 201
+      ↳  57% — ✓ 371 / ✗ 275
+    ✗ response time < 2000ms
+      ↳  42% — ✓ 275 / ✗ 371
+
+    HTTP
+    http_req_duration..............: avg=14.66s min=0s     med=19.58s max=27.57s p(90)=27.5s  p(95)=27.54s
+      { expected_response:true }...: avg=25.52s min=19.55s med=27.39s max=27.57s p(90)=27.53s p(95)=27.55s
+    http_req_failed................: 42.56% 275 out of 646
+    http_reqs......................: 646    22.469986/s
+
+    EXECUTION
+    iteration_duration.............: avg=16.75s min=3s     med=22.6s  max=28.6s  p(90)=28.53s p(95)=28.57s
+    iterations.....................: 646    22.469986/s
+    vus............................: 371    min=371        max=390
+    vus_max........................: 390    min=390        max=390
+
+    NETWORK
+    data_received..................: 137 kB 4.7 kB/s
+    data_sent......................: 114 kB 4.0 kB/s
+
+
+
+
+running (28.7s), 000/390 VUs, 646 complete and 0 interrupted iterations
+default ✓ [ 100% ] 390 VUs  10s

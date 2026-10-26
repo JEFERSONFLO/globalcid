@@ -1,0 +1,140 @@
+import { BadRequestException, Injectable } from '@nestjs/common';
+import * as path from 'path';
+import { FaceGalleryDto } from 'src/aplication/dtos/app/driver/no-account/galery-face.driver.dto';
+import {
+    RegisterDriverDto,
+    RegisterDriverDtoAccount,
+} from 'src/aplication/dtos/app/driver/no-account/register-driver.dto';
+import {
+    RegisterSeatsDto,
+    SeatLayoutDtoV2
+} from 'src/aplication/dtos/app/driver/no-account/register-seat.dto';
+import { UploadDocumentDto } from 'src/aplication/dtos/app/driver/no-account/upload.document.driver.dto';
+import { VehiclesDto } from 'src/aplication/dtos/app/driver/no-account/vehicles.dto';
+import { GaleryPhotosDto } from 'src/aplication/dtos/app/driver/no-account/vehicles.photos.driver.dto';
+import { RoutesDriver } from 'src/aplication/dtos/app/driver/register-driver.dto';
+import { FileUploadService } from 'src/infrastructure/file-upload/fileUploadService';
+import { PrismaRegisterDriverAccountRepository } from 'src/infrastructure/persistence/prisma/app/driver/register-driver-account.repository';
+
+const BASE_UPLOAD_URL = 'https://globalcid.vynacode.com/uploads';
+const DRIVER_IMAGE_MIMETYPES = [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/heic',
+    'image/heif',
+];
+
+@Injectable()
+export class RegisterDriverAccountUseCase {
+    constructor(
+        private readonly RegisterDriverAccountRepository: PrismaRegisterDriverAccountRepository,
+        private readonly fileUploadService: FileUploadService,
+    ) { }
+
+    async stepPosition(accountId: string) {
+        return this.RegisterDriverAccountRepository.stepPosition(accountId)
+    }
+
+
+    async registerDriver(data: RegisterDriverDto): Promise<any> {
+        return this.RegisterDriverAccountRepository.registerDriver(data);
+    }
+    async createProfileDriverAccount(
+        data: RegisterDriverDtoAccount,
+        file: Express.Multer.File,
+        accountId: string,
+    ): Promise<any> {
+        this.ensureFile(file);
+        data.iduser = accountId;
+        data.avatar = await this.fileUploadService.uploadGeneric(file, {
+            mimetypesAllowed: DRIVER_IMAGE_MIMETYPES,
+            remotePath: `/Files/${accountId}/Driver/Avatar/`,
+            urlBase: `${BASE_UPLOAD_URL}/Files/${accountId}/Driver/Avatar`,
+            fileNameGenerator: (uploadedFile) =>
+                `avatar-${Date.now()}${this.fileExtension(uploadedFile)}`,
+        });
+
+        return this.RegisterDriverAccountRepository.createProfileDriverAccount(data);
+    }
+
+    async faceGallery(
+        data: FaceGalleryDto,
+        file: Express.Multer.File,
+        accountId: string,
+    ) {
+        this.ensureFile(file);
+        data.driverId = accountId;
+        data.url = await this.fileUploadService.uploadGeneric(file, {
+            mimetypesAllowed: DRIVER_IMAGE_MIMETYPES,
+            remotePath: `/Files/${accountId}/Driver/DriverFace/`,
+            urlBase: `${BASE_UPLOAD_URL}/Files/${accountId}/Driver/DriverFace`,
+            fileNameGenerator: (uploadedFile) =>
+                `${data.type}-face-${Date.now()}${this.fileExtension(uploadedFile)}`,
+        });
+
+        return this.RegisterDriverAccountRepository.faceGallery(data);
+    }
+
+    async addGalleryPhotos(
+        data: GaleryPhotosDto,
+        file: Express.Multer.File,
+        accountId: string,
+    ): Promise<any> {
+        this.ensureFile(file);
+        data.driverId = accountId;
+        data.url = await this.fileUploadService.uploadGeneric(file, {
+            mimetypesAllowed: DRIVER_IMAGE_MIMETYPES,
+            remotePath: `/Files/${accountId}/Driver/Vehicles/Photos`,
+            urlBase: `${BASE_UPLOAD_URL}/Files/${accountId}/Driver/Vehicles/Photos`,
+            fileNameGenerator: (uploadedFile) =>
+                `vahicle-${Date.now()}${this.fileExtension(uploadedFile)}`,
+        });
+
+        return this.RegisterDriverAccountRepository.addGalleryPhotos(data);
+    }
+
+    async createVehicle(data: VehiclesDto) {
+        return this.RegisterDriverAccountRepository.createVehicle(data);
+    }
+
+    async uploadDocumentVehicle(
+        data: UploadDocumentDto,
+        file: Express.Multer.File,
+        accountId: string,
+    ) {
+        this.ensureFile(file);
+        data.driverId = accountId;
+        data.fileUrl = await this.fileUploadService.uploadGeneric(file, {
+            mimetypesAllowed: DRIVER_IMAGE_MIMETYPES,
+            remotePath: `/Files/${accountId}/Driver/Vehicles/Documents/`,
+            urlBase: `${BASE_UPLOAD_URL}/Files/${accountId}/Driver/Vehicles/Documents/`,
+            fileNameGenerator: (uploadedFile) =>
+                `${data.type}-document-${Date.now()}${this.fileExtension(uploadedFile)}`,
+        });
+
+        return this.RegisterDriverAccountRepository.uploadDocumentVehicle(data);
+    }
+    async registerRoutesDriver(data: RoutesDriver) {
+        return this.RegisterDriverAccountRepository.registerRoutesDriver(data);
+    }
+
+    async registerSeatsVehicle(data: RegisterSeatsDto) {
+        return this.RegisterDriverAccountRepository.registerSeatsVehicle(data);
+    }
+    async registerSeatsVehicleV2(data: SeatLayoutDtoV2) {
+        return this.RegisterDriverAccountRepository.registerSeatsVehicleV2(data);
+    }
+
+    private ensureFile(file: Express.Multer.File): void {
+        if (!file) {
+            throw new BadRequestException('No se recibió archivo');
+        }
+    }
+
+    private fileExtension(file: Express.Multer.File): string {
+        const originalName = file.originalname || file.filename || 'file.png';
+        return path.extname(originalName) || '.png';
+    }
+}

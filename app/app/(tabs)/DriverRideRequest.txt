@@ -1,0 +1,484 @@
+import { useSocket } from '@/context/WebSocketContext';
+import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { router, useLocalSearchParams } from 'expo-router';
+import React, { useEffect, useState } from 'react';
+import {
+    Alert,
+    Image,
+    Linking,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View
+} from 'react-native';
+import { showLocation } from 'react-native-map-link';
+
+export default function DriverRideRequestScreen() {
+    const {
+        passengerId,
+        passengerName,
+        passengerAvatar,
+        seat,
+        pickupAddress,
+        destinationAddress,
+        distance,
+        pickupLat,
+        pickupLng,
+        destinationLat,
+        destinationLng
+    } = useLocalSearchParams();
+
+    // Datos del viaje solicitado
+    const rideRequest = {
+        passenger: {
+            id: passengerId as string,
+            name: passengerName as string || 'María López',
+            avatar: passengerAvatar as string || 'https://randomuser.me/api/portraits/women/1.jpg',
+            rating: 4.9,
+            phone: '+51 987 654 321'
+        },
+        seat: seat as string || 'Delantero Derecho',
+        pickup: {
+            address: pickupAddress as string || 'Av. Javier Prado 123, San Isidro',
+            latitude: pickupLat ? parseFloat(pickupLat as string) : -12.0987,
+            longitude: pickupLng ? parseFloat(pickupLng as string) : -77.0365
+        },
+        destination: {
+            address: destinationAddress as string || 'Av. Arequipa 456, Lima',
+            latitude: destinationLat ? parseFloat(destinationLat as string) : -12.0678,
+            longitude: destinationLng ? parseFloat(destinationLng as string) : -77.0376
+        },
+        distance: distance as string || '5.2 km',
+        fare: 'S/ 15.00'
+    };
+
+    const { socket } = useSocket();
+    const [requestData, setRequestData] = useState<any>(null);
+
+    useEffect(() => {
+        if (!socket) return;
+
+        socket.on('rideRequest', (data) => {
+            console.log('Nueva solicitud de viaje:', data);
+            setRequestData(data);
+        });
+
+        return () => {
+            socket.off('rideRequest');
+        };
+    }, [socket]);
+
+    const handleAcceptRide = () => {
+        Alert.alert(
+            'Aceptar Solicitud',
+            '¿Estás seguro de que deseas aceptar esta solicitud de viaje?',
+            [
+                {
+                    text: 'Cancelar',
+                    style: 'cancel'
+                },
+                {
+                    text: 'Aceptar',
+                    onPress: () => {
+                        if (!socket) return;
+                        socket.emit('acceptRide', {
+                            rideId: requestData?.id,
+                            driverId: 'ID_DEL_CONDUCTOR',
+                            status: 'accepted'
+                        });
+                    }
+                }
+            ]
+        );
+    };
+
+    const handleRejectRide = () => {
+        if (!socket) return;
+        socket.emit('rejectRide', {
+            rideId: requestData?.id,
+            driverId: 'ID_DEL_CONDUCTOR',
+            status: 'rejected'
+        });
+        router.back();
+    };
+
+    const handleContactPassenger = () => {
+        const phoneNumber = rideRequest.passenger.phone;
+        Linking.openURL(`tel:${phoneNumber}`).catch(err =>
+            console.error('No se pudo abrir la app de teléfono', err)
+        );
+    };
+
+    const openLocationInMaps = (location: 'pickup' | 'destination') => {
+        const { address, latitude, longitude } = rideRequest[location];
+
+        showLocation({
+            title: location === 'pickup' ? 'Punto de recogida' : 'Destino',
+            latitude,
+            longitude,
+            googleForceLatLon: true,
+            dialogTitle: `Abrir ${location === 'pickup' ? 'recogida' : 'destino'} en`,
+            dialogMessage: 'Selecciona la aplicación de mapas',
+            cancelText: 'Cancelar',
+            appsWhiteList: ['google-maps', 'waze']
+        });
+    };
+
+    return (
+        <ScrollView style={styles.container}>
+            {/* Encabezado */}
+            <View style={styles.header}>
+                <TouchableOpacity
+                    onPress={() => router.back()}
+                    style={styles.backButton}
+                >
+                    <Ionicons name="chevron-back" size={24} color="#fff" />
+                </TouchableOpacity>
+                <Text style={styles.headerTitle}>Solicitud de Viaje</Text>
+            </View>
+
+            {/* Contenido principal */}
+            <View style={styles.content}>
+                {/* Información del pasajero */}
+                <View style={styles.passengerSection}>
+                    <Text style={styles.sectionTitle}>Pasajero</Text>
+
+                    <View style={styles.passengerProfile}>
+                        <Image
+                            source={{ uri: rideRequest.passenger.avatar }}
+                            style={styles.passengerAvatar}
+                        />
+
+                        <View style={styles.passengerInfo}>
+                            <Text style={styles.passengerName}>{rideRequest.passenger.name}</Text>
+                            <View style={styles.passengerMeta}>
+                                <View style={styles.ratingContainer}>
+                                    <Ionicons name="star" size={16} color="#FFD700" />
+                                    <Text style={styles.ratingText}>{rideRequest.passenger.rating}</Text>
+                                </View>
+                            </View>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Información del viaje */}
+                <View style={styles.section}>
+                    <Text style={styles.sectionTitle}>Detalles del viaje</Text>
+
+                    <View style={styles.detailsGrid}>
+                        <View style={styles.detailItem}>
+                            <MaterialCommunityIcons name="map-marker-distance" size={20} color="#666" />
+                            <Text style={styles.detailLabel}>Distancia</Text>
+                            <Text style={styles.detailValue}>{rideRequest.distance}</Text>
+                        </View>
+
+                        <View style={styles.detailItem}>
+                            <Ionicons name="person-outline" size={20} color="#666" />
+                            <Text style={styles.detailLabel}>Asiento</Text>
+                            <Text style={styles.detailValue}>{rideRequest.seat}</Text>
+                        </View>
+
+                        <View style={styles.detailItem}>
+                            <MaterialCommunityIcons name="cash" size={20} color="#666" />
+                            <Text style={styles.detailLabel}>Tarifa estimada</Text>
+                            <Text style={styles.detailValue}>{rideRequest.fare}</Text>
+                        </View>
+                    </View>
+                </View>
+
+                {/* Puntos de recogida y destino */}
+                <View style={styles.locationsSection}>
+                    <TouchableOpacity
+                        style={styles.locationItem}
+                        onPress={() => openLocationInMaps('pickup')}
+                    >
+                        <View style={[styles.locationMarker, styles.pickupMarker]} />
+                        <View style={styles.locationTextContainer}>
+                            <Text style={styles.locationLabel}>Recogida</Text>
+                            <Text style={styles.locationAddress}>{rideRequest.pickup.address}</Text>
+                            <Text style={styles.mapLinkText}>Ver en mapa</Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={20} color="#999" />
+                    </TouchableOpacity>
+
+                    <View style={styles.locationDivider} />
+
+                    <TouchableOpacity
+                        style={styles.locationItem}
+                        onPress={() => openLocationInMaps('destination')}
+                    >
+                        <View style={[styles.locationMarker, styles.destinationMarker]} />
+                        <View style={styles.locationTextContainer}>
+                            <Text style={styles.locationLabel}>Destino</Text>
+                            <Text style={styles.locationAddress}>{rideRequest.destination.address}</Text>
+                            <Text style={styles.mapLinkText}>Ver en mapa</Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={20} color="#999" />
+                    </TouchableOpacity>
+                </View>
+
+                {/* Debug de socket (opcional) */}
+                {requestData && (
+                    <View style={styles.debugSection}>
+                        <Text style={styles.debugTitle}>Datos de la solicitud:</Text>
+                        <Text style={styles.debugText}>
+                            {JSON.stringify(requestData, null, 2)}
+                        </Text>
+                    </View>
+                )}
+            </View>
+
+            {/* Acciones fijas en la parte inferior */}
+            <View style={styles.footer}>
+                <TouchableOpacity
+                    style={styles.contactButton}
+                    onPress={handleContactPassenger}
+                >
+                    <Ionicons name="call-outline" size={20} color="#000" />
+                    <Text style={styles.contactButtonText}>Contactar pasajero</Text>
+                </TouchableOpacity>
+
+                <View style={styles.actionButtons}>
+                    <TouchableOpacity
+                        style={[styles.actionButton, styles.rejectButton]}
+                        onPress={handleRejectRide}
+                    >
+                        <Text style={styles.rejectButtonText}>Rechazar</Text>
+                    </TouchableOpacity>
+
+                    <TouchableOpacity
+                        style={[styles.actionButton, styles.acceptButton]}
+                        onPress={handleAcceptRide}
+                    >
+                        <Text style={styles.acceptButtonText}>Aceptar</Text>
+                    </TouchableOpacity>
+                </View>
+            </View>
+        </ScrollView>
+    );
+}
+
+const styles = StyleSheet.create({
+    container: {
+        flex: 1,
+        backgroundColor: '#f8f8f8',
+    },
+    // Header
+    header: {
+        backgroundColor: '#000',
+        padding: 20,
+        paddingTop: 40,
+        paddingBottom: 20,
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    headerTitle: {
+        color: '#fff',
+        fontSize: 20,
+        fontWeight: '700',
+        marginLeft: 16,
+    },
+    backButton: {
+        padding: 4,
+    },
+    // Contenido principal
+    content: {
+        padding: 20,
+        paddingBottom: 150, // Espacio para el footer
+    },
+    section: {
+        marginBottom: 24,
+    },
+    sectionTitle: {
+        fontSize: 18,
+        fontWeight: '700',
+        color: '#000',
+        marginBottom: 16,
+    },
+    detailsGrid: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'space-between',
+        columnGap: 10,
+    },
+    detailItem: {
+        width: '48%',
+        marginBottom: 16,
+        padding: 12,
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        flex: 1
+    },
+    detailLabel: {
+        fontSize: 14,
+        color: '#666',
+        marginTop: 8,
+        marginBottom: 4,
+    },
+    detailValue: {
+        fontSize: 16,
+        fontWeight: '600',
+        color: '#000',
+    },
+    // Información del pasajero
+    passengerSection: {
+        marginBottom: 24,
+    },
+    passengerProfile: {
+        flexDirection: 'row',
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        padding: 16,
+        alignItems: 'center',
+    },
+    passengerAvatar: {
+        width: 60,
+        height: 60,
+        borderRadius: 30,
+        marginRight: 16,
+    },
+    passengerInfo: {
+        flex: 1,
+        justifyContent: 'center',
+    },
+    passengerName: {
+        fontSize: 18,
+        fontWeight: '600',
+        color: '#000',
+        marginBottom: 4,
+    },
+    passengerMeta: {
+        flexDirection: 'column',
+    },
+    ratingContainer: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
+    ratingText: {
+        fontSize: 14,
+        color: '#666',
+        marginLeft: 4,
+    },
+    // Ubicaciones
+    locationsSection: {
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        padding: 16,
+    },
+    locationItem: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 8,
+    },
+    locationMarker: {
+        width: 16,
+        height: 16,
+        borderRadius: 8,
+        marginRight: 12,
+    },
+    pickupMarker: {
+        backgroundColor: '#4CAF50',
+    },
+    destinationMarker: {
+        backgroundColor: '#F44336',
+    },
+    locationTextContainer: {
+        flex: 1,
+    },
+    locationLabel: {
+        fontSize: 14,
+        color: '#666',
+        marginBottom: 2,
+    },
+    locationAddress: {
+        fontSize: 16,
+        color: '#000',
+        marginBottom: 4,
+    },
+    mapLinkText: {
+        fontSize: 14,
+        color: '#007AFF',
+    },
+    locationDivider: {
+        height: 1,
+        backgroundColor: '#eee',
+        marginVertical: 8,
+        marginLeft: 28, // Alineado con el marcador
+    },
+    // Debug section
+    debugSection: {
+        padding: 10,
+        backgroundColor: '#eee',
+        marginTop: 20,
+        borderRadius: 8,
+    },
+    debugTitle: {
+        fontWeight: 'bold',
+        marginBottom: 5,
+        color: 'black',
+    },
+    debugText: {
+        fontFamily: 'monospace',
+        fontSize: 12,
+        color: 'black',
+    },
+    // Footer
+    footer: {
+        position: 'absolute',
+        bottom: 0,
+        left: 0,
+        right: 0,
+        backgroundColor: '#f8f8f8',
+        padding: 20,
+        borderTopWidth: 1,
+        borderTopColor: '#e0e0e0',
+    },
+    contactButton: {
+        backgroundColor: '#fff',
+        borderRadius: 12,
+        padding: 16,
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginBottom: 12,
+        borderWidth: 1,
+        borderColor: '#e0e0e0',
+    },
+    contactButtonText: {
+        color: '#000',
+        fontSize: 16,
+        fontWeight: '600',
+        marginLeft: 8,
+    },
+    actionButtons: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        gap: 12,
+    },
+    actionButton: {
+        flex: 1,
+        borderRadius: 12,
+        padding: 16,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    rejectButton: {
+        backgroundColor: '#fff',
+        borderWidth: 1,
+        borderColor: '#F44336',
+    },
+    rejectButtonText: {
+        color: '#F44336',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+    acceptButton: {
+        backgroundColor: '#000',
+    },
+    acceptButtonText: {
+        color: '#fff',
+        fontSize: 16,
+        fontWeight: '600',
+    },
+});

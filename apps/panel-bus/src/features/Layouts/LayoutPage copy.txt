@@ -1,0 +1,1166 @@
+import { Armchair, Monitor, Square, Toilet, Car, Plus, Minus, Tv, Tag } from "lucide-react";
+import { useState, useEffect, type JSX } from "react";
+import { Responsive, WidthProvider } from "react-grid-layout";
+import '/node_modules/react-grid-layout/css/styles.css';
+import '/node_modules/react-resizable/css/styles.css';
+
+// ---------------------
+// MODELO DE DATOS
+// ---------------------
+type LayoutItemType = "seat" | "seat_reclinable" | "tv" | "bathroom" | "aisle" | "driver" | "seat_with_tv";
+
+interface LayoutItem {
+    id: string;
+    type: LayoutItemType;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+    floor: number;
+    meta?: {
+        color?: string;
+        label?: string;
+        iconName?: string;
+        customLabel?: string; // Nueva propiedad para etiqueta personalizada
+    };
+}
+
+interface FloorConfig {
+    floorNumber: number;
+    seats: number;
+    seatsReclinable: number;
+    tvs: number;
+    bathrooms: number;
+    aisles: number;
+    seatsWithTv: number;
+}
+
+// Creamos un mapeo de iconos por tipo
+const ICON_MAP: Record<LayoutItemType, JSX.Element> = {
+    seat: <Armchair />,
+    seat_reclinable: <Armchair />,
+    tv: <Monitor />,
+    bathroom: <Toilet />,
+    aisle: <Square />,
+    driver: <Car />,
+    seat_with_tv: <div className="relative"><Armchair /><Tv size={12} className="absolute top-0 right-0 text-blue-500" /></div>
+};
+
+const ELEMENT_LIBRARY: Record<LayoutItemType, Partial<LayoutItem>> = {
+    seat: {
+        width: 1,
+        height: 1,
+        meta: {
+            color: "#9e9e9e",
+            label: "Asiento",
+            iconName: "seat"
+        }
+    },
+    seat_reclinable: {
+        width: 1,
+        height: 1,
+        meta: {
+            color: "#7986cb",
+            label: "Reclinable",
+            iconName: "seat_reclinable"
+        }
+    },
+    tv: {
+        width: 1,
+        height: 1,
+        meta: {
+            color: "#03a9f4",
+            label: "TV",
+            iconName: "tv"
+        }
+    },
+    bathroom: {
+        width: 2,
+        height: 2,
+        meta: {
+            color: "#ffcc80",
+            label: "Baño",
+            iconName: "bathroom"
+        }
+    },
+    aisle: {
+        width: 1,
+        height: 5,
+        meta: {
+            color: "#e0e0e0",
+            label: "Pasillo",
+            iconName: "aisle"
+        }
+    },
+    driver: {
+        width: 1,
+        height: 1,
+        meta: {
+            color: "#4caf50",
+            label: "Conductor",
+            iconName: "driver"
+        }
+    },
+    seat_with_tv: {
+        width: 1,
+        height: 1,
+        meta: {
+            color: "#ba68c8",
+            label: "Asiento con TV",
+            iconName: "seat_with_tv"
+        }
+    },
+};
+
+const ResponsiveGridLayout = WidthProvider(Responsive);
+
+// ---------------------
+// MODAL PARA NOMBRAR ASIENTOS
+// ---------------------
+const NameSeatsModal = ({
+    isOpen,
+    onClose,
+    layout,
+    onSaveLabels
+}: {
+    isOpen: boolean;
+    onClose: () => void;
+    layout: LayoutItem[];
+    onSaveLabels: (labels: Record<string, string>) => void;
+}) => {
+    const [currentLabels, setCurrentLabels] = useState<Record<string, string>>({});
+    const [currentSeatIndex, setCurrentSeatIndex] = useState(0);
+
+    // Obtener todos los asientos que pueden tener etiqueta
+    const seatTypes: LayoutItemType[] = ['seat', 'seat_reclinable', 'seat_with_tv', 'driver'];
+    const allSeats = layout.filter(item => seatTypes.includes(item.type));
+
+    // Agrupar asientos por piso
+    const seatsByFloor = allSeats.reduce((acc, seat) => {
+        if (!acc[seat.floor]) {
+            acc[seat.floor] = [];
+        }
+        acc[seat.floor].push(seat);
+        return acc;
+    }, {} as Record<number, LayoutItem[]>);
+
+    // Ordenar pisos
+    const floors = Object.keys(seatsByFloor).map(Number).sort();
+
+    useEffect(() => {
+        if (isOpen && allSeats.length > 0) {
+            // Inicializar labels vacíos para todos los asientos
+            const initialLabels: Record<string, string> = {};
+            allSeats.forEach(seat => {
+                initialLabels[seat.id] = seat.meta?.customLabel || '';
+            });
+            setCurrentLabels(initialLabels);
+            setCurrentSeatIndex(0);
+        }
+    }, [isOpen, allSeats]);
+
+    const currentSeat = allSeats[currentSeatIndex];
+    const currentFloorSeats = seatsByFloor[currentSeat?.floor || 1] || [];
+    const currentSeatInFloor = currentFloorSeats.findIndex(seat => seat.id === currentSeat?.id);
+
+    const handleLabelChange = (seatId: string, label: string) => {
+        setCurrentLabels(prev => ({
+            ...prev,
+            [seatId]: label
+        }));
+    };
+
+    const handleNext = () => {
+        if (currentSeatIndex < allSeats.length - 1) {
+            setCurrentSeatIndex(currentSeatIndex + 1);
+        }
+    };
+
+    const handlePrevious = () => {
+        if (currentSeatIndex > 0) {
+            setCurrentSeatIndex(currentSeatIndex - 1);
+        }
+    };
+
+    const handleSave = () => {
+        onSaveLabels(currentLabels);
+        onClose();
+    };
+    void handleSave
+    const handleSaveAndClose = () => {
+        onSaveLabels(currentLabels);
+        onClose();
+    };
+
+    if (!isOpen || allSeats.length === 0) return null;
+
+    return (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 select-none">
+            <div className="bg-white p-6 rounded-lg w-96 max-h-[90vh] overflow-y-auto">
+                <h2 className="text-xl font-bold mb-4 select-none">Nombrar Asientos</h2>
+
+                {/* Progreso */}
+                <div className="mb-6">
+                    <div className="flex justify-between items-center mb-2">
+                        <span className="text-sm text-gray-600 select-none">
+                            Asiento {currentSeatIndex + 1} de {allSeats.length}
+                        </span>
+                        <span className="text-sm font-medium text-blue-600 select-none">
+                            Piso {currentSeat?.floor} • {currentSeatInFloor + 1} de {currentFloorSeats.length}
+                        </span>
+                    </div>
+                    <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div
+                            className="bg-blue-500 h-2 rounded-full transition-all duration-300"
+                            style={{ width: `${((currentSeatIndex + 1) / allSeats.length) * 100}%` }}
+                        />
+                    </div>
+                </div>
+
+                {/* Información del asiento actual */}
+                {currentSeat && (
+                    <div className="mb-6 p-4 bg-gray-50 rounded-lg">
+                        <div className="flex items-center gap-3 mb-3">
+                            <div
+                                className="w-8 h-8 rounded flex items-center justify-center"
+                                style={{ backgroundColor: currentSeat.meta?.color }}
+                            >
+                                {ICON_MAP[currentSeat.type]}
+                            </div>
+                            <div>
+                                <div className="font-semibold select-none">
+                                    {currentSeat.meta?.label}
+                                </div>
+                                <div className="text-sm text-gray-600 select-none">
+                                    Posición: ({currentSeat.x}, {currentSeat.y}) • Piso {currentSeat.floor}
+                                </div>
+                            </div>
+                        </div>
+
+                        <label className="block text-sm font-medium mb-2 select-none">
+                            Nombre/Número del asiento:
+                        </label>
+                        <input
+                            type="text"
+                            value={currentLabels[currentSeat.id] || ''}
+                            onChange={(e) => handleLabelChange(currentSeat.id, e.target.value)}
+                            placeholder="Ej: A21, B41, Asiento 1, etc."
+                            className="w-full border border-gray-300 rounded px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            autoFocus
+                        />
+                    </div>
+                )}
+
+                {/* Vista previa de pisos */}
+                <div className="mb-6">
+                    <h3 className="font-semibold mb-3 text-sm select-none">Asientos por Piso:</h3>
+                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                        {floors.map(floor => (
+                            <div key={floor} className="border rounded-lg p-3">
+                                <div className="font-medium text-sm mb-2 flex items-center gap-2 select-none">
+                                    <div className="w-5 h-5 bg-blue-500 text-white rounded-full flex items-center justify-center text-xs select-none">
+                                        {floor}
+                                    </div>
+                                    Piso {floor}
+                                </div>
+                                <div className="grid grid-cols-4 gap-1">
+                                    {seatsByFloor[floor].map((seat, index) => {
+                                        const isCurrent = seat.id === currentSeat?.id;
+                                        const hasLabel = currentLabels[seat.id]?.trim();
+                                        return (
+                                            <div
+                                                key={seat.id}
+                                                className={`relative p-1 rounded text-xs text-center cursor-pointer border ${isCurrent
+                                                        ? 'bg-blue-500 text-white border-blue-600'
+                                                        : hasLabel
+                                                            ? 'bg-green-100 border-green-300'
+                                                            : 'bg-gray-100 border-gray-300'
+                                                    }`}
+                                                onClick={() => {
+                                                    const seatIndex = allSeats.findIndex(s => s.id === seat.id);
+                                                    setCurrentSeatIndex(seatIndex);
+                                                }}
+                                                title={`${seat.meta?.label} - Posición (${seat.x}, ${seat.y})`}
+                                            >
+                                                {hasLabel ? currentLabels[seat.id] : index + 1}
+                                                {isCurrent && (
+                                                    <div className="absolute -top-1 -right-1 w-2 h-2 bg-blue-500 rounded-full" />
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+
+                {/* Controles de navegación */}
+                <div className="flex gap-2 mb-4">
+                    <button
+                        onClick={handlePrevious}
+                        disabled={currentSeatIndex === 0}
+                        className="flex-1 bg-gray-500 text-white py-2 rounded hover:bg-gray-600 transition-colors disabled:bg-gray-300 disabled:cursor-not-allowed select-none"
+                    >
+                        Anterior
+                    </button>
+                    <button
+                        onClick={handleNext}
+                        disabled={currentSeatIndex === allSeats.length - 1}
+                        className="flex-1 bg-blue-500 text-white py-2 rounded hover:bg-blue-600 transition-colors disabled:bg-blue-300 disabled:cursor-not-allowed select-none"
+                    >
+                        Siguiente
+                    </button>
+                </div>
+
+                {/* Botones de acción */}
+                <div className="flex gap-2">
+                    <button
+                        onClick={onClose}
+                        className="flex-1 bg-gray-500 text-white py-2 rounded hover:bg-gray-600 transition-colors select-none"
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        onClick={handleSaveAndClose}
+                        className="flex-1 bg-green-500 text-white py-2 rounded hover:bg-green-600 transition-colors select-none"
+                    >
+                        Guardar y Cerrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// ---------------------
+// MODAL PARA CONFIGURAR PISOS
+// ---------------------
+const FloorConfigurationModal = ({
+    isOpen,
+    onClose,
+    onConfigure
+}: {
+    isOpen: boolean;
+    onClose: () => void;
+    onConfigure: (floors: FloorConfig[]) => void;
+}) => {
+    const [numberOfFloors, setNumberOfFloors] = useState(1);
+    const [floorsConfig, setFloorsConfig] = useState<FloorConfig[]>([
+        {
+            floorNumber: 1,
+            seats: 0,
+            seatsReclinable: 0,
+            tvs: 0,
+            bathrooms: 0,
+            aisles: 0,
+            seatsWithTv: 0
+        }
+    ]);
+
+    const updateFloorConfig = (floorIndex: number, field: keyof FloorConfig, value: number) => {
+        setFloorsConfig(prev => prev.map((floor, index) =>
+            index === floorIndex ? { ...floor, [field]: Math.max(0, value) } : floor
+        ));
+    };
+
+    const handleInputChange = (floorIndex: number, field: keyof FloorConfig, value: string) => {
+        const numValue = parseInt(value) || 0;
+        updateFloorConfig(floorIndex, field, Math.max(0, numValue));
+    };
+
+    const handleNumberOfFloorsChange = (newNumber: number) => {
+        const newNumberValid = Math.max(1, Math.min(3, newNumber)); // Máximo 3 pisos
+        setNumberOfFloors(newNumberValid);
+
+        if (newNumberValid > floorsConfig.length) {
+            // Agregar pisos nuevos
+            const newFloors = [...floorsConfig];
+            for (let i = floorsConfig.length + 1; i <= newNumberValid; i++) {
+                newFloors.push({
+                    floorNumber: i,
+                    seats: 0,
+                    seatsReclinable: 0,
+                    tvs: 0,
+                    bathrooms: 0,
+                    aisles: 0,
+                    seatsWithTv: 0
+                });
+            }
+            setFloorsConfig(newFloors);
+        } else {
+            // Remover pisos
+            setFloorsConfig(prev => prev.slice(0, newNumberValid));
+        }
+    };
+
+    const handleNumberOfFloorsInput = (value: string) => {
+        const numValue = parseInt(value) || 1;
+        handleNumberOfFloorsChange(Math.max(1, Math.min(3, numValue)));
+    };
+
+    if (!isOpen) return null;
+
+    return (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 select-none">
+            <div className="bg-white p-6 rounded-lg w-96 max-h-[80vh] overflow-y-auto">
+                <h2 className="text-xl font-bold mb-4 select-none">Configurar Pisos del Vehículo</h2>
+
+                {/* Selector de número de pisos */}
+                <div className="mb-6 select-none">
+                    <label className="block text-sm font-medium mb-2 select-none">Número de Pisos:</label>
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={() => handleNumberOfFloorsChange(numberOfFloors - 1)}
+                            className="w-8 h-8 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                        >
+                            <Minus size={16} />
+                        </button>
+                        <input
+                            type="number"
+                            min="1"
+                            max="3"
+                            value={numberOfFloors}
+                            onChange={(e) => handleNumberOfFloorsInput(e.target.value)}
+                            className="w-12 text-center border rounded py-1 px-2 text-sm font-medium select-none"
+                        />
+                        <button
+                            onClick={() => handleNumberOfFloorsChange(numberOfFloors + 1)}
+                            className="w-8 h-8 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                        >
+                            <Plus size={16} />
+                        </button>
+                    </div>
+                </div>
+
+                {/* Configuración por piso */}
+                <div className="space-y-6 select-none">
+                    {floorsConfig.map((floor, index) => (
+                        <div key={index} className="border rounded-lg p-4 select-none">
+                            <h3 className="font-bold mb-3 text-lg flex items-center gap-2 select-none">
+                                <div className="w-6 h-6 bg-blue-500 text-white rounded-full flex items-center justify-center text-sm select-none">
+                                    {floor.floorNumber}
+                                </div>
+                                Piso {floor.floorNumber}
+                                {floor.floorNumber === 1 && (
+                                    <span className="text-xs bg-green-100 text-green-800 px-2 py-1 rounded ml-2 select-none">
+                                        Incluye Conductor
+                                    </span>
+                                )}
+                            </h3>
+
+                            <div className="space-y-3 select-none">
+                                {/* Asientos normales */}
+                                <div className="flex items-center justify-between select-none">
+                                    <div className="flex items-center gap-2 select-none">
+                                        <div className="w-4 h-4 rounded select-none" style={{ backgroundColor: ELEMENT_LIBRARY.seat.meta?.color }} />
+                                        <span className="text-sm select-none">Asientos Normales:</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 select-none">
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'seats', floor.seats - 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            -
+                                        </button>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={floor.seats}
+                                            onChange={(e) => handleInputChange(index, 'seats', e.target.value)}
+                                            className="w-12 text-center border rounded py-1 text-sm font-medium select-none"
+                                        />
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'seats', floor.seats + 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Asientos reclinables */}
+                                <div className="flex items-center justify-between select-none">
+                                    <div className="flex items-center gap-2 select-none">
+                                        <div className="w-4 h-4 rounded select-none" style={{ backgroundColor: ELEMENT_LIBRARY.seat_reclinable.meta?.color }} />
+                                        <span className="text-sm select-none">Asientos Reclinables:</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 select-none">
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'seatsReclinable', floor.seatsReclinable - 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            -
+                                        </button>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={floor.seatsReclinable}
+                                            onChange={(e) => handleInputChange(index, 'seatsReclinable', e.target.value)}
+                                            className="w-12 text-center border rounded py-1 text-sm font-medium select-none"
+                                        />
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'seatsReclinable', floor.seatsReclinable + 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Asientos con TV */}
+                                <div className="flex items-center justify-between select-none">
+                                    <div className="flex items-center gap-2 select-none">
+                                        <div className="w-4 h-4 rounded select-none" style={{ backgroundColor: ELEMENT_LIBRARY.seat_with_tv.meta?.color }} />
+                                        <span className="text-sm select-none">Asientos con TV:</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 select-none">
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'seatsWithTv', floor.seatsWithTv - 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            -
+                                        </button>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={floor.seatsWithTv}
+                                            onChange={(e) => handleInputChange(index, 'seatsWithTv', e.target.value)}
+                                            className="w-12 text-center border rounded py-1 text-sm font-medium select-none"
+                                        />
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'seatsWithTv', floor.seatsWithTv + 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* TVs */}
+                                <div className="flex items-center justify-between select-none">
+                                    <div className="flex items-center gap-2 select-none">
+                                        <div className="w-4 h-4 rounded select-none" style={{ backgroundColor: ELEMENT_LIBRARY.tv.meta?.color }} />
+                                        <span className="text-sm select-none">Televisores:</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 select-none">
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'tvs', floor.tvs - 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            -
+                                        </button>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={floor.tvs}
+                                            onChange={(e) => handleInputChange(index, 'tvs', e.target.value)}
+                                            className="w-12 text-center border rounded py-1 text-sm font-medium select-none"
+                                        />
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'tvs', floor.tvs + 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Baños */}
+                                <div className="flex items-center justify-between select-none">
+                                    <div className="flex items-center gap-2 select-none">
+                                        <div className="w-4 h-4 rounded select-none" style={{ backgroundColor: ELEMENT_LIBRARY.bathroom.meta?.color }} />
+                                        <span className="text-sm select-none">Baños:</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 select-none">
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'bathrooms', floor.bathrooms - 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            -
+                                        </button>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={floor.bathrooms}
+                                            onChange={(e) => handleInputChange(index, 'bathrooms', e.target.value)}
+                                            className="w-12 text-center border rounded py-1 text-sm font-medium select-none"
+                                        />
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'bathrooms', floor.bathrooms + 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Pasillos */}
+                                <div className="flex items-center justify-between select-none">
+                                    <div className="flex items-center gap-2 select-none">
+                                        <div className="w-4 h-4 rounded select-none" style={{ backgroundColor: ELEMENT_LIBRARY.aisle.meta?.color }} />
+                                        <span className="text-sm select-none">Pasillos:</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 select-none">
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'aisles', floor.aisles - 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            -
+                                        </button>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            value={floor.aisles}
+                                            onChange={(e) => handleInputChange(index, 'aisles', e.target.value)}
+                                            className="w-12 text-center border rounded py-1 text-sm font-medium select-none"
+                                        />
+                                        <button
+                                            onClick={() => updateFloorConfig(index, 'aisles', floor.aisles + 1)}
+                                            className="w-6 h-6 bg-gray-200 rounded flex items-center justify-center hover:bg-gray-300 select-none"
+                                        >
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+
+                <div className="flex gap-2 mt-6 select-none">
+                    <button
+                        onClick={onClose}
+                        className="flex-1 bg-gray-500 text-white py-2 rounded hover:bg-gray-600 transition-colors select-none"
+                    >
+                        Cancelar
+                    </button>
+                    <button
+                        onClick={() => onConfigure(floorsConfig)}
+                        className="flex-1 bg-blue-500 text-white py-2 rounded hover:bg-blue-600 transition-colors select-none"
+                    >
+                        Generar Layout
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// ---------------------
+// ELEMENTO DENTRO DEL GRID
+// ---------------------
+const GridItem = ({ item }: { item: LayoutItem }) => {
+    const getIcon = () => {
+        return ICON_MAP[item.type];
+    };
+
+    // Determinar si este elemento puede tener etiqueta personalizada
+    const canHaveLabel = ['seat', 'seat_reclinable', 'seat_with_tv', 'driver'].includes(item.type);
+
+    return (
+        <div className="relative w-full h-full flex items-center justify-center border border-gray-300 rounded select-none"
+            style={{
+                backgroundColor: item.meta?.color,
+                cursor: 'move'
+            }}>
+            {item.type !== "aisle" && (
+                <div className="flex flex-col items-center justify-center w-full h-full p-1">
+                    {getIcon()}
+
+                    {/* Mostrar etiqueta personalizada si existe */}
+                    {canHaveLabel && item.meta?.customLabel && (
+                        <div className="text-xs font-bold mt-1 text-center text-gray-800 bg-white bg-opacity-80 px-1 rounded max-w-full truncate">
+                            {item.meta.customLabel}
+                        </div>
+                    )}
+                </div>
+            )}
+            {item.type === "aisle" && (
+                <div className="flex items-center justify-center w-full h-full font-bold text-gray-600 text-sm">
+                    Pasillo
+                </div>
+            )}
+            {/* Indicador de piso */}
+            <div className="absolute bottom-1 right-1 text-xs font-bold text-gray-700">
+                {item.floor}
+            </div>
+        </div>
+    );
+};
+
+// ---------------------
+// COMPONENTE DE CUADRÍCULA VISIBLE PARA CADA PISO
+// ---------------------
+const FloorGridBackground = ({ floorSize, floorNumber }: { floorSize: { width: number; height: number }, floorNumber: number }) => {
+    const cellSize = 35;
+    const margin = 5;
+
+    return (
+        <div
+            className="absolute pointer-events-none z-0"
+            style={{
+                backgroundImage: `
+                    linear-gradient(to right, #e5e7eb 1px, transparent 1px),
+                    linear-gradient(to bottom, #e5e7eb 1px, transparent 1px)
+                `,
+                backgroundSize: `${cellSize + margin * 2}px ${cellSize + margin * 2}px`,
+                backgroundPosition: `${margin}px ${margin}px`,
+                width: `${floorSize.width * (cellSize + margin * 2)}px`,
+                height: `${floorSize.height * (cellSize + margin * 2)}px`
+            }}
+        >
+            {/* Etiquetas de coordenadas para cada piso */}
+            <div className="absolute -top-6 left-0 right-0 flex text-xs text-gray-500 font-mono">
+                {Array.from({ length: floorSize.width }, (_, i) => (
+                    <div
+                        key={`col-${floorNumber}-${i}`}
+                        className="flex-1 text-center"
+                        style={{ width: `${cellSize + margin * 2}px` }}
+                    >
+                        {i}
+                    </div>
+                ))}
+            </div>
+            <div className="absolute -left-8 top-0 bottom-0 flex flex-col text-xs text-gray-500 font-mono">
+                {Array.from({ length: floorSize.height }, (_, i) => (
+                    <div
+                        key={`row-${floorNumber}-${i}`}
+                        className="flex items-center justify-center"
+                        style={{ height: `${cellSize + margin * 2}px` }}
+                    >
+                        {i}
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+// ---------------------
+// COMPONENTE DE PISO INDIVIDUAL
+// ---------------------
+const FloorGrid = ({
+    floorNumber,
+    items,
+    onLayoutChange
+}: {
+    floorNumber: number;
+    items: LayoutItem[];
+    onLayoutChange: (floorNumber: number, newLayout: any[]) => void;
+}) => {
+    // Calcular dimensiones para este piso específico
+    const calculateFloorSize = () => {
+        if (items.length === 0) return { width: 12, height: 10 };
+
+        const minX = Math.min(...items.map(item => item.x));
+        const maxX = Math.max(...items.map(item => item.x + item.width));
+        const minY = Math.min(...items.map(item => item.y));
+        const maxY = Math.max(...items.map(item => item.y + item.height));
+
+        return {
+            width: Math.max(12, Math.ceil(maxX - minX) + 2),
+            height: Math.max(10, Math.ceil(maxY - minY) + 2)
+        };
+    };
+
+    const floorSize = calculateFloorSize();
+
+    // Convertir items del piso al formato de react-grid-layout
+    const gridLayout = items.map(item => ({
+        i: item.id,
+        x: item.x,
+        y: item.y,
+        w: item.type === "aisle" ? item.width : 1,
+        h: item.type === "aisle" ? item.height : 1,
+        minW: item.type === "aisle" ? 1 : 1,
+        minH: item.type === "aisle" ? 1 : 1,
+        maxW: item.type === "aisle" ? 12 : 1,
+        maxH: item.type === "aisle" ? 12 : 1,
+        isResizable: item.type === "aisle",
+        static: false
+    }));
+
+    const handleLayoutChange = (newLayout: any[]) => {
+        onLayoutChange(floorNumber, newLayout);
+    };
+
+    return (
+        <div className="mb-8">
+            {/* Contorno del vehículo para este piso */}
+            <div
+                className="relative border-2 border-gray-600 rounded-2xl bg-gray-50 bg-opacity-80 mb-4"
+                style={{
+                    width: `${floorSize.width * 35}px`,
+                    height: `${floorSize.height * 35}px`,
+                    marginLeft: '20px'
+                }}
+            >
+                {/* Etiqueta del piso */}
+                <div className="absolute -top-8 left-4 font-bold text-gray-700 text-lg">
+                    Piso {floorNumber}
+                </div>
+
+                {/* Cuadrícula de fondo para este piso */}
+                <FloorGridBackground floorSize={floorSize} floorNumber={floorNumber} />
+
+                {/* Grid Layout individual para este piso */}
+                <div
+                    className="relative z-10"
+                    style={{
+                        width: `${floorSize.width * 35}px`,
+                        height: `${floorSize.height * 35}px`,
+                    }}
+                >
+                    <ResponsiveGridLayout
+                        className="layout"
+                        layouts={{ lg: gridLayout }}
+                        breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
+                        cols={{
+                            lg: floorSize.width,
+                            md: floorSize.width,
+                            sm: floorSize.width,
+                            xs: floorSize.width,
+                            xxs: floorSize.width
+                        }}
+                        rowHeight={35}
+                        margin={[5, 5]}
+                        containerPadding={[0, 0]}
+                        isResizable={true}
+                        isDraggable={true}
+                        onLayoutChange={handleLayoutChange}
+                        draggableHandle=".react-grid-item"
+                        resizeHandles={['se', 'sw', 'ne', 'nw', 's', 'w', 'e', 'n']}
+                        width={floorSize.width * 35}
+                        autoSize={false}
+                        compactType={null}
+                        preventCollision={false}
+                    >
+                        {items.map(item => (
+                            <div key={item.id} className="react-grid-item">
+                                <GridItem item={item} />
+                            </div>
+                        ))}
+                    </ResponsiveGridLayout>
+                </div>
+            </div>
+        </div>
+    );
+};
+
+// ---------------------
+// LAYOUT PAGE
+// ---------------------
+const LayoutPage = () => {
+    const [layout, setLayout] = useState<LayoutItem[]>(() => {
+        try {
+            const saved = localStorage.getItem('vehicle-layout');
+            return saved ? JSON.parse(saved) : [];
+        } catch (error) {
+            console.error('Error loading layout:', error);
+            return [];
+        }
+    });
+
+    const [showConfigModal, setShowConfigModal] = useState(false);
+    const [showNameSeatsModal, setShowNameSeatsModal] = useState(false);
+    const [numberOfFloors, setNumberOfFloors] = useState(() => {
+        try {
+            const saved = localStorage.getItem('vehicle-floors');
+            return saved ? JSON.parse(saved) : 1;
+        } catch (error) {
+            console.error('Error loading floors:', error);
+            return 1;
+        }
+    });
+
+    // Guardar en localStorage cuando el layout cambie
+    useEffect(() => {
+        try {
+            localStorage.setItem('vehicle-layout', JSON.stringify(layout));
+            localStorage.setItem('vehicle-floors', JSON.stringify(numberOfFloors));
+        } catch (error) {
+            console.error('Error saving layout:', error);
+        }
+    }, [layout, numberOfFloors]);
+
+    // Configurar elementos basado en pisos
+    const handleConfigure = (floorsConfig: FloorConfig[]) => {
+        const newLayout: LayoutItem[] = [];
+        const newNumberOfFloors = floorsConfig.length;
+        setNumberOfFloors(newNumberOfFloors);
+
+        floorsConfig.forEach((floorConfig, floorIndex) => {
+            const floorNumber = floorIndex + 1;
+            let currentX = 0;
+            let currentY = 0; // Cada piso empieza en Y=0
+
+            // Agregar conductor solo en el primer piso
+            if (floorNumber === 1) {
+                const driverBase = ELEMENT_LIBRARY.driver;
+                newLayout.push({
+                    id: crypto.randomUUID(),
+                    type: "driver",
+                    x: 0,
+                    y: currentY,
+                    width: driverBase.width!,
+                    height: driverBase.height!,
+                    floor: floorNumber,
+                    meta: driverBase.meta!
+                });
+                currentX += driverBase.width!;
+            }
+
+            // Generar elementos para cada tipo
+            const elementTypes: (keyof Omit<FloorConfig, 'floorNumber'>)[] = [
+                'seats', 'seatsReclinable', 'tvs', 'bathrooms', 'aisles', 'seatsWithTv'
+            ];
+
+            elementTypes.forEach(elementType => {
+                const count = floorConfig[elementType];
+                const typeMap: Record<typeof elementType, LayoutItemType> = {
+                    'seats': 'seat',
+                    'seatsReclinable': 'seat_reclinable',
+                    'tvs': 'tv',
+                    'bathrooms': 'bathroom',
+                    'aisles': 'aisle',
+                    'seatsWithTv': 'seat_with_tv'
+                };
+
+                const elementTypeFinal = typeMap[elementType];
+                const base = ELEMENT_LIBRARY[elementTypeFinal];
+
+                for (let i = 0; i < count; i++) {
+                    const newItem: LayoutItem = {
+                        id: crypto.randomUUID(),
+                        type: elementTypeFinal,
+                        x: currentX,
+                        y: currentY,
+                        width: base.width!,
+                        height: base.height!,
+                        floor: floorNumber,
+                        meta: base.meta!
+                    };
+
+                    newLayout.push(newItem);
+
+                    // Distribuir elementos en grid
+                    currentX += base.width!;
+                    if (currentX >= 12) { // 12 columnas máximo
+                        currentX = 0;
+                        currentY += base.height!;
+                    }
+                }
+            });
+        });
+
+        setLayout(newLayout);
+        setShowConfigModal(false);
+    };
+
+    // Función para manejar cambios en el layout de un piso específico
+    const handleFloorLayoutChange = (floorNumber: number, newLayout: any[]) => {
+        setLayout(prev =>
+            prev.map(item => {
+                if (item.floor === floorNumber) {
+                    const newItemLayout = newLayout.find(l => l.i === item.id);
+                    if (newItemLayout) {
+                        return {
+                            ...item,
+                            x: newItemLayout.x,
+                            y: newItemLayout.y,
+                            width: newItemLayout.w,
+                            height: newItemLayout.h
+                        };
+                    }
+                }
+                return item;
+            })
+        );
+    };
+
+    // Función para guardar las etiquetas de los asientos
+    const handleSaveSeatLabels = (labels: Record<string, string>) => {
+        setLayout(prev =>
+            prev.map(item =>
+                labels[item.id] !== undefined
+                    ? {
+                        ...item,
+                        meta: {
+                            ...item.meta,
+                            customLabel: labels[item.id]
+                        }
+                    }
+                    : item
+            )
+        );
+    };
+
+    // Función para limpiar el layout
+    const clearLayout = () => {
+        setLayout([]);
+        setNumberOfFloors(1);
+        localStorage.removeItem('vehicle-layout');
+        localStorage.removeItem('vehicle-floors');
+    };
+
+    // Obtener items por piso
+    const getItemsByFloor = (floorNumber: number) => {
+        return layout.filter(item => item.floor === floorNumber);
+    };
+
+    // Contar asientos con etiquetas
+    const seatTypes: LayoutItemType[] = ['seat', 'seat_reclinable', 'seat_with_tv', 'driver'];
+    const totalSeats = layout.filter(item => seatTypes.includes(item.type)).length;
+    const labeledSeats = layout.filter(item =>
+        seatTypes.includes(item.type) && item.meta?.customLabel?.trim()
+    ).length;
+
+    return (
+        <div className="w-full h-screen flex bg-gray-100 select-none">
+            {/* SIDEBAR */}
+            <aside className="w-64 bg-white p-4 shadow-md flex flex-col gap-4 select-none">
+                <div className="flex justify-between items-center mb-2 select-none">
+                    <h2 className="text-lg font-bold select-none">Diseño del Vehículo</h2>
+                </div>
+
+                <div className="bg-blue-50 p-3 rounded-lg mb-2 select-none">
+                    <div className="flex items-center gap-2 text-blue-800 select-none">
+                        <Car size={20} />
+                        <span className="font-semibold select-none">{numberOfFloors} Piso{numberOfFloors > 1 ? 's' : ''}</span>
+                    </div>
+                </div>
+
+                <button
+                    onClick={() => setShowConfigModal(true)}
+                    className="bg-blue-500 text-white py-2 px-4 rounded hover:bg-blue-600 transition-colors select-none"
+                >
+                    Configurar Pisos
+                </button>
+
+                <button
+                    onClick={() => setShowNameSeatsModal(true)}
+                    disabled={totalSeats === 0}
+                    className="bg-green-500 text-white py-2 px-4 rounded hover:bg-green-600 transition-colors disabled:bg-green-300 disabled:cursor-not-allowed flex items-center gap-2 justify-center select-none"
+                >
+                    <Tag size={16} />
+                    Nombrar Asientos
+                    {labeledSeats > 0 && (
+                        <span className="bg-white text-green-500 text-xs rounded-full w-5 h-5 flex items-center justify-center font-bold select-none">
+                            {labeledSeats}
+                        </span>
+                    )}
+                </button>
+
+                <button
+                    onClick={clearLayout}
+                    className="bg-red-500 text-white py-2 px-4 rounded hover:bg-red-600 transition-colors select-none"
+                >
+                    Limpiar Todo
+                </button>
+
+                <div className="mt-4 select-none">
+                    <h3 className="font-semibold mb-2 select-none">Resumen ({layout.length} elementos)</h3>
+                    <div className="text-sm text-gray-600 space-y-2 select-none">
+                        {[1, 2, 3].slice(0, numberOfFloors).map(floorNum => {
+                            const floorItems = getItemsByFloor(floorNum);
+                            if (floorItems.length === 0) return null;
+
+                            return (
+                                <div key={floorNum} className="border-l-4 border-blue-500 pl-3 select-none">
+                                    <div className="font-medium text-blue-700 select-none">Piso {floorNum}</div>
+                                    <div className="mt-1 space-y-1 select-none">
+                                        {Object.entries(ELEMENT_LIBRARY).map(([type, data]) => {
+                                            const count = floorItems.filter(item => item.type === type).length;
+                                            if (count === 0) return null;
+                                            return (
+                                                <div key={type} className="flex justify-between items-center text-xs select-none">
+                                                    <div className="flex items-center gap-2 select-none">
+                                                        <div
+                                                            className="w-2 h-2 rounded select-none"
+                                                            style={{ backgroundColor: data.meta?.color }}
+                                                        />
+                                                        <span className="select-none">{data.meta?.label}:</span>
+                                                    </div>
+                                                    <span className="font-medium select-none">{count}</span>
+                                                </div>
+                                            );
+                                        })}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+
+                {/* Información de asientos etiquetados */}
+                {totalSeats > 0 && (
+                    <div className="mt-4 p-3 bg-green-50 rounded-lg select-none">
+                        <div className="flex justify-between items-center mb-2 select-none">
+                            <span className="font-semibold text-green-800 text-sm select-none">Asientos Etiquetados:</span>
+                            <span className="font-bold text-green-600 select-none">{labeledSeats}/{totalSeats}</span>
+                        </div>
+                        <div className="w-full bg-green-200 rounded-full h-2">
+                            <div
+                                className="bg-green-500 h-2 rounded-full transition-all duration-300"
+                                style={{ width: `${(labeledSeats / totalSeats) * 100}%` }}
+                            />
+                        </div>
+                    </div>
+                )}
+
+                <div className="mt-4 p-2 bg-gray-50 rounded select-none">
+                    <h3 className="font-semibold mb-2 select-none">Instrucciones:</h3>
+                    <ul className="text-xs text-gray-600 space-y-1 select-none">
+                        <li className="select-none">• Configura los pisos y elementos</li>
+                        <li className="select-none">• Usa "Nombrar Asientos" para poner números/nombres</li>
+                        <li className="select-none">• Arrastra y suelta los elementos para moverlos</li>
+                        <li className="select-none">• Solo los pasillos se pueden redimensionar</li>
+                        <li className="select-none">• Solo el primer piso tiene conductor</li>
+                        <li className="select-none">• Los cambios se guardan automáticamente</li>
+                    </ul>
+                </div>
+            </aside>
+
+            {/* CANVAS */}
+            <div className="flex-1 p-4 select-none">
+                <div className="bg-white p-4 rounded shadow h-full flex flex-col select-none">
+                    <h2 className="text-lg font-bold mb-4 select-none">
+                        Distribución Interior - {numberOfFloors} Piso{numberOfFloors > 1 ? 's' : ''}
+                    </h2>
+                    <div className="flex-1 border rounded-lg overflow-auto p-4 bg-gray-50 select-none">
+                        <div className="relative w-full">
+                            {/* Renderizar un grid separado para cada piso */}
+                            {[1, 2, 3].slice(0, numberOfFloors).map(floorNum => {
+                                const floorItems = getItemsByFloor(floorNum);
+                                return (
+                                    <FloorGrid
+                                        key={floorNum}
+                                        floorNumber={floorNum}
+                                        items={floorItems}
+                                        onLayoutChange={handleFloorLayoutChange}
+                                    />
+                                );
+                            })}
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <FloorConfigurationModal
+                isOpen={showConfigModal}
+                onClose={() => setShowConfigModal(false)}
+                onConfigure={handleConfigure}
+            />
+
+            <NameSeatsModal
+                isOpen={showNameSeatsModal}
+                onClose={() => setShowNameSeatsModal(false)}
+                layout={layout}
+                onSaveLabels={handleSaveSeatLabels}
+            />
+        </div>
+    );
+};
+
+export default LayoutPage;

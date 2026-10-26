@@ -1,0 +1,106 @@
+
+         /\      Grafana   /‾‾/  
+    /\  /  \     |\  __   /  /   
+   /  \/    \    | |/ /  /   ‾‾\ 
+  /          \   |   (  |  (‾)  |
+ / __________ \  |_|\_\  \_____/ 
+
+     execution: local
+        script: login.load.test.js
+        output: -
+
+     scenarios: (100.00%) 1 scenario, 30 max VUs, 40s max duration (incl. graceful stop):
+              * default: 30 looping VUs for 10s (gracefulStop: 30s)
+
+
+Run       [ 100% ] setup()
+default   [   0% ]
+
+Run       [ 100% ] setup()
+default   [   0% ]
+
+Run       [ 100% ] setup()
+default   [   0% ]
+
+Run       [ 100% ] setup()
+default   [   0% ]
+
+Run       [ 100% ] setup()
+default   [   0% ]
+
+Run       [ 100% ] setup()
+default   [   0% ]
+
+running (07.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+default   [   9% ] 30 VUs  00.9s/10s
+
+running (08.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+default   [  19% ] 30 VUs  01.9s/10s
+
+running (09.0s), 30/30 VUs, 0 complete and 0 interrupted iterations
+default   [  29% ] 30 VUs  02.9s/10s
+
+running (10.0s), 30/30 VUs, 30 complete and 0 interrupted iterations
+default   [  39% ] 30 VUs  03.9s/10s
+
+running (11.0s), 30/30 VUs, 30 complete and 0 interrupted iterations
+default   [  49% ] 30 VUs  04.9s/10s
+
+running (12.0s), 30/30 VUs, 30 complete and 0 interrupted iterations
+default   [  59% ] 30 VUs  05.9s/10s
+
+running (13.0s), 30/30 VUs, 60 complete and 0 interrupted iterations
+default   [  69% ] 30 VUs  06.9s/10s
+
+running (14.0s), 30/30 VUs, 60 complete and 0 interrupted iterations
+default   [  79% ] 30 VUs  07.9s/10s
+
+running (15.0s), 30/30 VUs, 60 complete and 0 interrupted iterations
+default   [  89% ] 30 VUs  08.9s/10s
+
+running (16.0s), 30/30 VUs, 90 complete and 0 interrupted iterations
+default   [  99% ] 30 VUs  09.9s/10s
+
+running (17.0s), 30/30 VUs, 90 complete and 0 interrupted iterations
+default ↓ [ 100% ] 30 VUs  10s
+
+running (18.0s), 30/30 VUs, 90 complete and 0 interrupted iterations
+default ↓ [ 100% ] 30 VUs  10s
+
+running (19.0s), 30/30 VUs, 90 complete and 0 interrupted iterations
+default ↓ [ 100% ] 30 VUs  10s
+
+
+  █ TOTAL RESULTS 
+
+    checks_total.......: 290    15.085073/s
+    checks_succeeded...: 41.37% 120 out of 290
+    checks_failed......: 58.62% 170 out of 290
+
+    ✗ user created
+      ↳  0% — ✓ 0 / ✗ 50
+    ✓ status is 201
+    ✗ login < 1000ms
+      ↳  0% — ✓ 0 / ✗ 120
+
+    HTTP
+    http_req_duration..............: avg=1.64s min=73.25ms med=2.26s max=2.33s p(90)=2.31s p(95)=2.33s
+      { expected_response:true }...: avg=2.28s min=2.25s   med=2.27s max=2.33s p(90)=2.32s p(95)=2.33s
+    http_req_failed................: 29.41% 50 out of 170
+    http_reqs......................: 170    8.842974/s
+
+    EXECUTION
+    iteration_duration.............: avg=3.28s min=3.25s   med=3.27s max=3.33s p(90)=3.33s p(95)=3.33s
+    iterations.....................: 120    6.242099/s
+    vus............................: 30     min=0         max=30
+    vus_max........................: 30     min=30        max=30
+
+    NETWORK
+    data_received..................: 88 kB  4.6 kB/s
+    data_sent......................: 38 kB  2.0 kB/s
+
+
+
+
+running (19.2s), 00/30 VUs, 120 complete and 0 interrupted iterations
+default ✓ [ 100% ] 30 VUs  10s

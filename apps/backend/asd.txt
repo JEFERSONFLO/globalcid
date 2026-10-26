@@ -1,0 +1,38 @@
+$psql = "C:\Program Files\PostgreSQL\18\bin\psql.exe"
+$pgdump = "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe"
+
+# Contraseña (solo una vez)
+$env:PGPASSWORD = Read-Host "root"
+
+# Crear carpeta de respaldo
+New-Item -ItemType Directory -Force -Path ".\backup" | Out-Null
+
+# Obtener todas las tablas del esquema public
+$tables = & $psql `
+    -U postgres `
+    -d globalcid `
+    -t -A `
+    -c "SELECT tablename FROM pg_tables WHERE schemaname = 'public';"
+
+foreach ($table in $tables) {
+
+    # Mantener el nombre exacto (ej. "Account")
+    $tableName = '"' + $table + '"'
+
+    & $pgdump `
+        -U postgres `
+        -d globalcid `
+        --data-only `
+        --inserts `
+        --table=$tableName `
+        -f ".\backup\$table.sql"
+
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "✓ $table"
+    } else {
+        Write-Host "✗ Error al exportar $table"
+    }
+}
+
+# Eliminar la contraseña de la variable de entorno
+Remove-Item Env:PGPASSWORD

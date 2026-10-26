@@ -1,0 +1,5 @@
+import MyLocationScreen from "@/features/SelectDestination/MyLocationScreen";
+
+export default function MyLocation() {
+    return <MyLocationScreen />
+}

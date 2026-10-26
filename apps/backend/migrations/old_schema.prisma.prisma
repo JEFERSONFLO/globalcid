@@ -1,0 +1,1824 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  Adm
+  comum
+  visitante
+}
+enum Status{
+  Active
+  Suspended
+  Deleted
+  PENDING
+  Inactive
+}
+model Account {
+  id             String       @id @default(uuid())
+  email          String    @unique
+  password       String?
+  failedLoginAttempts Int      @default(0)
+  lastFailedLoginAt   DateTime?
+  lockUntil           DateTime?
+  remember_token String?
+  last_login     DateTime?
+  created_at     DateTime  @default(now())
+  updated_at     DateTime  @updatedAt
+  phone            String?
+  role            Role            @default(comum)
+  users          User[]
+  passwordResets PasswordReset[]
+  loginLogs      LoginLog[]
+  sessions       Session[]
+  validCodeDelete String?
+  validCodeDeleteExpiresAt DateTime? 
+  status          Status @default(Active)
+  identities Identity[]
+  createdPlans   CreditPlan[] @relation("PlansCreated")
+  createdOffers  Offer[]      @relation("OffersCreated")
+  uploadedApps   AppVersion[]
+  adminSessions  AdminSession[]
+  subscriptions  Subscription[]
+  accountSubscriptions  AccountSubscription[]
+  notificationsReceived NotificationAdmin[] @relation("ReceivedByAdmin")
+  notificationsSent     NotificationAdmin[] @relation("SentByAdmin")
+  createdBusPanelPlans  BusPanelPlan[]     @relation("BusPanelPlansCreated")
+  createdFeatures Feature[]   @relation("AccountToFeature")
+  tasks Task[]
+  quickAccesses QuickAccess[]
+  adminAccesses AdminAccess[]
+}
+
+
+enum AdminAccessStatus { 
+  ACTIVE
+  INACTIVE
+}
+
+// Categoría de permisos
+model PermissionCategory {
+  id          String       @id @default(uuid())
+  name        String       @unique       // Ej: "Usuarios", "Conductores"
+  description String?                   // Descripción de la categoría
+  permissions Permission[]              // Relación con permisos
+}
+
+model Permission {
+  id          String               @id @default(uuid())
+  name        String               @unique      // Ej: "view_users", "edit_users"
+  description String?                           // Qué hace el permiso
+  category    PermissionCategory?  @relation(fields: [categoryId], references: [id])
+  categoryId  String?
+
+  // Relación con los admins que tienen este permiso
+  adminAccess AdminAccess[]
+}
+
+model AdminAccess {
+  id           String           @id @default(uuid())
+  admin        Account          @relation(fields: [adminId], references: [id])
+  adminId      String
+  permission   Permission       @relation(fields: [permissionId], references: [id])
+  permissionId String
+
+  status       AdminAccessStatus @default(ACTIVE)
+
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@unique([adminId, permissionId]) // Evita duplicados de permiso por admin
+}
+
+
+
+
+model QuickAccess {
+  id          String   @id @default(uuid())
+  key         String   @unique          // equivale al id lógico del componente (ej. "drivers", "settings")
+  label       String                     // nombre visible ("Conductores", "Configuración")
+  icon        String?                    // nombre del ícono ("Users", "Settings")
+  path        String                     // ruta de navegación ("/drivers")
+  description String?                    // descripción corta ("Gestionar conductores")
+  order       Int?                       // posición opcional en el widget
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // relación con Account
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+
+model Task {
+  id          String   @id @default(uuid())
+  title       String
+  completed   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // relación con Account
+  accountId   String
+  account     Account  @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+
+enum TyposNotification {
+  Common
+  System
+  Alert
+  Warning
+  Info
+  driver_verified
+  driver_low_rating
+  user_low_rating
+  bad_rating
+  good_rating
+  new_feature
+  system_alert
+  promotion
+}
+
+model NotificationAdmin {
+  id            String           @id @default(uuid())
+  title         String           @db.VarChar(255)
+  body          String?
+   typos         TyposNotification  @default(Common)
+  isRead        Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+
+  // Emisor opcional
+  senderUserId   String?
+  senderUser     User? @relation("SentByUserAdmin", fields: [senderUserId], references: [id], onDelete: SetNull)
+  
+  senderDriverId String?
+  senderDriver   DriverProfile?   @relation("SentByDriverAdmin", fields: [senderDriverId], references: [id], onDelete: SetNull)
+
+  senderAdminId  String?
+  senderAdmin    Account?         @relation("SentByAdmin", fields: [senderAdminId], references: [id], onDelete: SetNull)
+
+  // Destinatario opcional (solo admin)
+  receiverAdminId String?
+  receiverAdmin   Account?        @relation("ReceivedByAdmin", fields: [receiverAdminId], references: [id], onDelete: SetNull)
+
+  // Sistema
+  systemGenerated Boolean         @default(false)
+}
+
+
+model AdminSession {
+  id            String    @id @default(uuid())
+  adminId       String
+  token     String    @unique @db.VarChar(768)
+  tokenfcm      String?    @db.VarChar(512)
+  createdAt     DateTime  @default(now())
+  expiresAt     DateTime
+  isActive      Boolean   @default(true)
+  admin         Account   @relation(fields: [adminId], references: [id])
+}
+
+model Identity {
+  id         String   @id @default(uuid())
+  provider   String   // ej: 'google', 'facebook'
+  providerId String   // el id que devuelve el proveedor, ej: googleId
+  accountId  String
+  account    Account  @relation(fields: [accountId], references: [id])
+  @@unique([provider, providerId])
+}
+
+model User {
+  id               String      @id @default(uuid())
+  index_id          String @unique
+  account_id       String       @unique
+  dni              String?    @unique
+  first_name       String
+  last_name        String
+  address          String?
+  avatar      String?
+  profile_completed Boolean?  @default(false)
+  is_driver        Boolean       @default(false) // ← solo indica que inició el proceso
+  created_at       DateTime?  @default(now())
+  updated_at       DateTime? @updatedAt
+  latitude         Float?
+  longitude        Float?
+  phone            String?
+  account          Account   @relation(fields: [account_id], references: [id])
+  credits        Credit[]
+   creditHistory    CreditHistory[]
+   payments         Payment[]
+  reservations   Reservation[]
+  reservationBus ReservationBus[]
+  ratingsGiven      Rating[] @relation("Rater")
+  ratingsReceived   Rating[] @relation("TargetUser")
+  passengerScore     PassengerScore[]
+  driverProfile    DriverProfile?
+  incidentReports IncidentReport[]
+ 
+  earnings       Earning[]
+  freeTrips FreeTrip[]   // relación inversa 1:N con FreeTrip
+  fcmTokens        FcmToken[]
+
+  notificationsSentAsUser     Notification[] @relation("SentByUser")
+  notificationsReceivedAsUser Notification[] @relation("ReceivedByUser")
+   chatsAsUser      ChatConversation[] @relation("UserChats") // existente
+
+  messagesSent    ChatMessage[] @relation("SentByUser") // NUEVO
+  messagesReceived ChatMessage[]      @relation("ReceivedByUser")
+  
+  notificationsSentToAdmins   NotificationAdmin[] @relation("SentByUserAdmin") // RELACIÓN INVERSA
+
+
+  notificationsSentCompanyTenant NotificationCompanyTenant[] @relation("SentByPassenger")
+
+
+}
+
+
+model FcmToken {
+  id              String   @id @default(uuid())
+  token           String   
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform        String   // Ej: 'android', 'ios', 'web'
+  deviceBrand     String?  // Ej: 'Samsung', 'Xiaomi', 'Apple'
+  deviceModel     String?  // Ej: 'Galaxy A52', 'iPhone 13'
+  osVersion       String?  // Ej: '13', '16.4.1'
+  createdAt       DateTime @default(now())
+}
+
+
+model Rating {
+  id             String         @id @default(uuid())
+  score          Int
+  comment        String?
+  createdAt      DateTime       @default(now())
+
+  rater          User?           @relation("Rater", fields: [raterId], references: [id])
+  raterId        String?
+
+ targetUser     User? @relation("TargetUser", fields: [targetUserId], references: [id])
+targetUserId   String?
+
+
+targetDriver   DriverProfile? @relation("TargetDriver", fields: [targetDriverId], references: [id])
+targetDriverId String?
+raterDriver          DriverProfile?           @relation("RaterDriver", fields: [raterDriverId], references: [id])
+raterDriverId        String?
+
+  trip           Trip?          @relation(fields: [tripId], references: [id])
+  tripId         String?
+}
+model PasswordReset {
+  id         String       @id @default(uuid())
+  account_id String
+  token      String?
+  expires_at DateTime
+  used       Boolean   @default(false)
+  created_at DateTime  @default(now())
+  account    Account   @relation(fields: [account_id], references: [id])
+  codevalidate  Boolean @default(false)
+}
+
+model LoginLog {
+  id           String       @id @default(uuid())
+  account_id   String?
+  login_time   DateTime  @default(now())
+  ip_address   String?
+  user_agent   String?
+  success      Boolean   @default(true)
+  device_brand   String?    
+  device_model   String?    
+  device_os      String?    
+  browser_name   String?    
+  browser_version String?   
+  account      Account?   @relation(fields: [account_id], references: [id])
+  session         Session?   @relation("SessionLoginLog") 
+}
+
+model Session {
+  id           String       @id @default(uuid())
+  account_id   String
+  token        String?    @db.VarChar(512)
+  session_token  String   @unique @db.VarChar(512)
+  created_at   DateTime  @default(now())
+  expires_at   DateTime
+  is_active    Boolean   @default(true)
+  login_log_id    String?    @unique  
+  account      Account   @relation(fields: [account_id], references: [id])
+  loginLog        LoginLog?  @relation("SessionLoginLog", fields: [login_log_id], references: [id])
+}
+
+enum CreditType {
+  Recharge
+  Gift
+  Refund
+}
+
+model Credit {
+  id         String       @id @default(uuid())
+  user       User         @relation(fields: [userId], references: [id])
+  userId     String       @unique   // cada usuario solo puede tener un Credit
+  credits    Int          @default(0)
+  amount     Decimal      @db.Decimal(10, 2)
+  type       CreditType
+  commission Decimal?     @db.Decimal(5, 2) // si aplica
+  createdAt  DateTime     @default(now())
+}
+
+
+enum DriverStatus {
+  Pending
+  Approved
+  Rejected
+} 
+enum DriverRegistrationStep {
+  CHECK_ALIAS          // 1: /register-driver-account-guard/driver/profile/check-alias
+  CREATE_PROFILE       // 2: /register-driver-account-guard/create/profile/driver/account
+  UPLOAD_FACE_PHOTOS   // 3: /register-driver-account-guard/photos/face/user
+  CREATE_VEHICLE       // 4: /register-driver-account-guard/create/vehicle
+  UPLOAD_VEHICLE_DOCS  // 5: /register-driver-account-guard/upload/document/vehicle
+  UPLOAD_VEHICLE_PHOTOS// 6: /register-driver-account-guard/addGalleryPhotos
+  SELECT_SEAT_ROUTES   // 7: /register-driver-account-guard/seat/vehicles
+  SELECT_ROUTES        // 8: /register-driver-account-guard/Routes
+  COMPLETED   
+}
+
+model DriverProfile {
+  id             String        @id @default(uuid())
+  index_id          String? @unique
+  userId         String        @unique
+  user           User          @relation(fields: [userId], references: [id])
+  status         DriverStatus  @default(Pending)
+  alias          String?       @unique
+  avatar      String?
+  step           DriverRegistrationStep @default(CHECK_ALIAS) // NUEVO: paso en el registro
+  verifiedAt     DateTime?
+  reviewedBy     String?       // puedes usar esto para guardar el ID del admin que revisó
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  documents      DriverDocument[]
+  driverScore DriverScore?
+  ratingsReceived  Rating[]    @relation("TargetDriver")  // calificaciones recibidas como driver
+  ratingsGiven     Rating[]    @relation("RaterDriver")  // calificaciones hechas por el driver (rater)
+  vehicles        Vehicle[]      @relation("DriverVehicles") // ✅ solo nombre
+  trips          Trip[]          @relation("TripDriver")
+  notificationsSentAsDriver     Notification[] @relation("SentByDriver")
+  notificationsReceivedAsDriver Notification[] @relation("ReceivedByDriver")
+  routes   DriverRoute[]
+  chatsAsDriver   ChatConversation[] @relation("DriverChats") // existente
+  messagesSent    ChatMessage[] @relation("SentByDriver") // NUEVO
+  messagesReceived ChatMessage[]     @relation("ReceivedByDriver") // mensajes recibidos
+  faces           DriverFace[]
+  mpAccount   DriverMPAccount?
+  notificationsSentToAdmins NotificationAdmin[] @relation("SentByDriverAdmin")
+  rejectionReason String?       // Motivo del rechazo (nullable)
+
+   payments   DriverPayment[]                     // todos los pagos asociados a este conductor
+}
+model DriverMPAccount {
+  id           String    @id @default(uuid())
+  driverId     String    @unique
+  driver       DriverProfile @relation(fields: [driverId], references: [id])
+  collectorId  BigInt
+  accessToken   String         @db.Text   // ya acepta string largo cifrado
+  refreshToken  String         @db.Text
+  tokenType    String
+  expiresIn    Int
+  scope        String
+  publicKey    String
+  liveMode     Boolean
+  connectedAt  DateTime  @default(now())
+   codeVerifier String?   // <- temporal para PKCE
+}
+
+
+model DriverFace {
+  id              String        @id @default(uuid())
+  driverProfileId String
+  driverProfile   DriverProfile @relation(fields: [driverProfileId], references: [id])
+  type            FaceType      // Enum: "FRONTAL", "DERECHA", "IZQUIERDA"
+  url             String        // URL de la foto (ej: S3, Cloudinary, etc.)
+  status          FaceStatus    @default(Pending) // Estado de revisión
+  rejectionReason String?       // Motivo del rechazo (nullable)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  
+}
+
+enum FaceType {
+  FRONTAL
+  DERECHA
+  IZQUIERDA
+}
+
+enum FaceStatus {
+  Pending   // Aún no revisada
+  Approved  // Aprobada
+  Rejected  // Rechazada
+}
+
+model DriverRoute {
+  driverId  String
+  routeId   String
+  isPreferred Boolean  @default(false)
+  assignedAt DateTime @default(now())
+
+
+
+  // Dirección de origen
+  originStreetName     String?
+  originAddress        String?
+
+  // Dirección de destino
+  destinationStreetName String?
+  destinationAddress    String?
+
+
+
+
+  driver     DriverProfile @relation(fields: [driverId], references: [id])
+  route      Route         @relation(fields: [routeId], references: [id])
+  @@id([driverId, routeId]) // clave compuesta para evitar duplicados
+}
+
+enum TripMode {
+  RESERVED
+  QUICK
+}
+model Route {
+  id            String           @id @default(uuid())
+  name          String
+  origin        String
+  originLat     Float?
+  originLng     Float?
+  destination   String
+  destinationLat Float?
+  destinationLng Float?
+  distanceKm    Float?
+  estimatedTime Int?
+  tripMode        TripMode @default(QUICK)
+  allowBoth     Boolean          @default(false)
+  costPerSeat Int @default(4)
+  active        Boolean          @default(true)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  driverLinks  DriverRoute[] 
+  routeTypes     RouteRouteType[] 
+  scheduleTypes  RouteScheduleType[] 
+  reservations  Reservation[]
+  buses          Bus[]
+  reservationBuses   ReservationBus[]
+}
+model RouteTypes{
+  id        String      @id @default(uuid())
+  name      String 
+}
+model RouteRouteType {
+  id        String      @id @default(uuid())
+  route     Route       @relation(fields: [routeId], references: [id])
+  routeId   String
+  type      RouteType  
+}
+
+model RouteScheduleType {
+  id           String         @id @default(uuid())
+  route        Route          @relation(fields: [routeId], references: [id])
+  routeId      String
+  scheduleType ScheduleType
+}
+
+enum RouteType {
+  AUTO
+  BUS
+}
+
+enum ScheduleType {
+  RAPIDA
+  PROGRAMADA
+}
+
+
+
+model DriverDocument {
+  id         String       @id @default(uuid())
+  driverId   String
+  driver     DriverProfile @relation(fields: [driverId], references: [id])
+  type       DocumentType
+  number     String
+  url        String?       // archivo
+  verified   Boolean      @default(false)
+  expiresAt  DateTime?    // ← opcional para licencia, SOAT
+  createdAt  DateTime     @default(now())
+}
+
+enum DocumentType {
+  DNI
+  Licencia
+  SOAT
+  TarjetaPropiedad
+  FotoVehiculo
+}
+
+enum StatusTrip {
+  Available
+  InProgress
+  Completed
+  Canceled
+}
+
+model Trip {
+  id                String       @id @default(uuid())
+  tripNumber String? @unique
+  driver            DriverProfile         @relation("TripDriver", fields: [driverId], references: [id])
+  driverId          String
+  destino          String?
+  destinoLat        Float?
+  destinoLng        Float?
+  passengerLat Float?
+  passengerLng Float?
+  rating        Int?
+  estimatedEndTime  DateTime?
+  seatsAvailable    Int?
+  priceMin         Decimal?   @db.Decimal(10, 2)
+  priceRange       Decimal?   @db.Decimal(10, 2) 
+  agreedPrice      Decimal?   @db.Decimal(10, 2) 
+  acceptCash        Boolean      @default(false)
+  acceptYape        Boolean      @default(false)
+  status            StatusTrip
+  createdAt         DateTime     @default(now())
+  reservations      Reservation[]
+  ratings           Rating[]
+  incidentReports   IncidentReport[]
+  earnings          Earning[]
+  freeTrips FreeTrip[]   // relación inversa 1:N con FreeTrip, o puedes nombrarlo como quieras
+
+  payment      DriverPayment?  // No fields ni references aquí
+
+
+}
+
+
+
+
+model DriverPayment {
+  id        String        @id @default(uuid())
+  trip      Trip          @relation(fields: [tripId], references: [id])
+  tripId    String        @unique
+  driver    DriverProfile @relation(fields: [driverId], references: [id])
+  driverId  String
+  amount    Decimal       @db.Decimal(10, 2)
+  status    PaymentStatus @default(PENDING)
+  createdAt DateTime      @default(now())
+  paidAt    DateTime?
+}
+model ConfigPayments {
+  id        String        @id @default(uuid())
+  costCredt  Decimal      @db.Decimal(10, 2)
+  commission Decimal       @db.Decimal(10, 2)
+
+  company    CompanyInfo  @relation(fields: [companyId], references: [id])
+  companyId  Int          @unique
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+
+enum ReservationStatus {
+  PENDING
+  ACCEPTED
+  DENIED
+  REJECTED
+}
+enum ReservationUsed {
+  ACTIVE     // actualmente en uso
+  COMPLETED  // ya usado
+  UNUSED     // nunca se usó
+  CANCELED   // cancelado
+  REJECTED   // rechazado
+}
+
+
+enum RideStatus {
+  WAITING      // esperando ser recogido
+  ON_THE_WAY   // conductor en camino
+  PICKED_UP    // pasajero recogido
+  DROPPED_OFF  // pasajero dejado en el destino
+}
+model Reservation {
+  id            String       @id @default(uuid())
+  trip          Trip?      @relation(fields: [tripId], references: [id])
+  tripId        String?
+  route         Route?        @relation(fields: [routeId], references: [id])
+  routeId       String?
+  passenger     User?      @relation(fields: [passengerId], references: [id])
+  passengerId   String?
+  externalName  String?      
+  externalPhone String?     
+  seatsReserved Int
+  creditUsed    Decimal?  @db.Decimal(10, 2)
+  status        ReservationStatus @default(PENDING)
+  rideStatus    RideStatus         @default(WAITING)   
+  createdAt     DateTime  @default(now())
+  reservedSeats ReservationSeat[]
+  used          ReservationUsed @default(UNUSED)
+  accountSubscriptionTrips AccountSubscriptionTrip[]
+  report String? @db.VarChar(250)
+  rating        Int?
+  outOfRange    Boolean       @default(false)
+  driverNotice  Boolean      @default(false)
+  scheduled     Boolean      @default(false)
+}
+
+model ReservationBus {
+  id             String        @id @default(uuid())
+  route          Route         @relation(fields: [routeId], references: [id])
+  routeId        String
+  bus            Bus           @relation(fields: [busId], references: [id])
+  busId          String
+  passenger      User?         @relation(fields: [passengerId], references: [id])
+  passengerId    String?
+  seatsReserved  Int
+  reservedSeats  ReservationSeatBus[]
+  busAvailability    BusAvailability    @relation(fields: [busAvailabilityId], references: [id])
+  busAvailabilityId  String
+  status         ReservationStatus @default(PENDING)
+  used           ReservationUsed   @default(UNUSED)
+  createdAt      DateTime      @default(now())
+  totalPrice     Decimal?      @db.Decimal(10, 2)
+  notes          String?       @db.VarChar(255)
+  payments           ReservationPayment[]
+  
+
+    // Nuevo campo
+  encomienda          Boolean               @default(false)
+
+  // Relación con Encomienda
+  encomiendas         Encomienda[]
+}
+
+
+model Encomienda {
+  id              String          @id @default(uuid())
+  reservationBus  ReservationBus  @relation(fields: [reservationBusId], references: [id])
+  reservationBusId String
+  dni             String          @db.VarChar(20)
+  descripcion     String          @db.VarChar(255)
+  foto            String?
+  palabraSecreta  String          @db.VarChar(100)
+  createdAt       DateTime        @default(now())
+}
+
+
+
+
+
+
+
+
+
+enum FreeTripReason {
+  WelcomeBonus
+  Referral
+  Promo
+  Compensation
+  Gift
+}
+
+model FreeTrip {
+  id          String       @id @default(uuid())
+  user        User         @relation(fields: [userId], references: [id])
+  userId      String
+  trip        Trip?        @relation(fields: [tripId], references: [id])
+  tripId      String?
+  used        Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  usedAt      DateTime?
+  reason    FreeTripReason
+  validFrom   DateTime?    // Fecha desde la cual el viaje es válido (nullable)
+  validUntil  DateTime?    // Fecha hasta la cual es válido (nullable)
+}
+
+
+
+model PassengerScore {
+  id                String     @id @default(uuid())
+  user              User       @relation(fields: [userId], references: [id])
+  userId            String     @unique
+  currentScore      Int        @default(100)
+  lastPenaltyReason String?    @db.VarChar(255)
+  updatedAt         DateTime   @default(now())
+}
+
+model DriverScore {
+  id                String     @id @default(uuid())
+  driverProfile     DriverProfile  @relation(fields: [driverProfileId], references: [id])
+  driverProfileId   String         @unique
+  currentScore      Int        @default(100)
+  lastPenaltyReason String?    @db.VarChar(255)
+  updatedAt         DateTime   @default(now())
+}
+enum VehicleType {
+  Auto
+  Moto
+  Bus
+  Van
+  Camioneta
+  Camion
+  Otro
+}
+enum StatusVehicle {
+  Available
+  OnTrip
+  Waiting
+}
+
+
+model Vehicle {
+  id              String     @id @default(uuid())
+  ownerId         String
+  owner           DriverProfile  @relation("DriverVehicles", fields: [ownerId], references: [id])
+  brand           String     @db.VarChar(50)
+  model           String    @db.VarChar(100)
+  plate           String?    @db.VarChar(20)
+  seats           Int?      @default(4)
+  color           String?    @default("#c41a1a")
+  year            Int?
+  type            VehicleType @default(Auto)
+  status           StatusVehicle @default(Available)
+  floors          Int        @default(1)
+  createdAt       DateTime   @default(now())
+  seatsInfo       Seat[]
+  photos          VehiclePhoto[]
+  documents   VehicleDocument[]
+}
+enum VehicleDocumentType {
+  SOAT
+  LICENSE
+  PROPERTY_CARD
+  TECHNICAL_REVIEW
+  OTHER
+}
+
+model VehicleDocument {
+  id          String              @id @default(uuid())
+  vehicleId   String
+  vehicle     Vehicle             @relation(fields: [vehicleId], references: [id])
+  type        VehicleDocumentType @default(SOAT)
+  number      String?             @db.VarChar(100)
+  validFrom   String?
+  validUntil  String?
+  fileUrl     String?     
+  createdAt   DateTime            @default(now())
+  status          DriverStatus    @default(Pending) // Estado de revisión
+  rejectionReason String?       // Motivo del rechazo (nullable)
+}
+
+
+
+model Seat {
+  id          String   @id @default(uuid())
+  name        String   @db.VarChar(90)
+  vehicle     Vehicle  @relation(fields: [vehicleId], references: [id])
+  vehicleId   String
+  position    String   @db.VarChar(50)
+  seatIndex   Int
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  @@unique([vehicleId, seatIndex])
+
+  reservedIn  ReservationSeat[]
+}
+model ReservationSeat {
+  id            String       @id @default(uuid())
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  reservationId String
+
+  seat          Seat        @relation(fields: [seatId], references: [id])
+  seatId        String
+
+  createdAt     DateTime    @default(now())
+
+  
+}
+enum VehiclePhotoType {
+  FRONT          // Foto frontal
+  BACK           // Foto trasera
+  LEFT_SIDE      // Lado izquierdo
+  RIGHT_SIDE     // Lado derecho
+  DASHBOARD      // Tablero
+  FRONT_SEATS    // Asientos delanteros
+  REAR_SEATS     // Asientos traseros
+  LICENSE_PLATE  // Placa
+}
+
+model VehiclePhoto {
+  id        String   @id @default(uuid())
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
+  vehicleId String
+  url       String   @db.VarChar(255)
+  type      VehiclePhotoType
+  description String?  @db.VarChar(255)
+  createdAt DateTime @default(now())
+  status          DriverStatus    @default(Pending) // Estado de revisión
+  rejectionReason String?       // Motivo del rechazo (nullable)
+}
+
+
+model IncidentReport {
+  id           String     @id @default(uuid())
+  trip         Trip?      @relation(fields: [tripId], references: [id])
+  tripId       String?
+  reportedBy   User       @relation(fields: [reportedById], references: [id])
+  reportedById String
+  description  String?
+  createdAt    DateTime   @default(now())
+}
+
+enum TypeNotification {
+  Payment
+  Trips
+  Account
+  Promotion
+  Waiting
+  Common
+  Alert       // Nueva: para alertas informativas
+  Warning     // Nueva: para advertencias
+  Critical    // Nueva: para casos urgentes o críticos
+}
+
+
+model Notification {
+  id             String             @id @default(uuid())
+  title          String             @db.VarChar(255)
+  body           String?
+  type           TypeNotification   @default(Common)
+  isRead         Boolean            @default(false)
+  createdAt      DateTime           @default(now())
+
+  // Emisor
+  senderUserId   String? 
+  senderUser     User?              @relation("SentByUser", fields: [senderUserId], references: [id])
+
+  senderDriverId String?
+  senderDriver   DriverProfile?     @relation("SentByDriver", fields: [senderDriverId], references: [id])
+
+  // Receptor
+  receiverUserId   String?
+  receiverUser     User?            @relation("ReceivedByUser", fields: [receiverUserId], references: [id])
+
+  receiverDriverId String?
+  receiverDriver   DriverProfile?   @relation("ReceivedByDriver", fields: [receiverDriverId], references: [id])
+}
+
+
+model Promotion {
+  id          String     @id @default(uuid())
+  title       String     @db.VarChar(255)
+  description String?
+  bannerUrl   String?
+  validFrom   DateTime
+  validTo     DateTime
+  createdAt   DateTime   @default(now())
+}
+
+
+model Earning {
+  id        String     @id @default(uuid())
+  user      User       @relation(fields: [userId], references: [id])
+  userId    String
+  trip      Trip?      @relation(fields: [tripId], references: [id])
+  tripId    String?
+  amount    Decimal?   @db.Decimal(10, 2)
+  createdAt DateTime   @default(now())
+}
+
+
+model Setting {
+  id        String     @id @default(uuid())
+  key       String     @unique @db.VarChar(100)
+  value     String?    @db.VarChar(255)
+  updatedAt DateTime   @default(now())
+}
+
+/// Paquete o plan de créditos predefinido
+model CreditPlan {
+  id          String    @id @default(uuid())
+  name        String    @db.VarChar(100)   // Ej: "Plan Básico", "Plan Premium"
+  description String?   @db.VarChar(255)
+  credits     Int       // cantidad de créditos que otorga
+  price       Decimal   @db.Decimal(10, 2) // precio en $
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+ createdById String
+  createdBy   Account   @relation("PlansCreated", fields: [createdById], references: [id])
+
+  offers      Offer[]   // relación con ofertas
+  payments    Payment[] // pagos realizados con este plan
+}
+
+/// Ofertas y promociones aplicadas a los planes
+model Offer {
+  id          String     @id @default(uuid())
+  title       String     @db.VarChar(100)
+  description String?    @db.VarChar(255)
+  bonusCredits Int       @default(0)   // créditos adicionales
+  discountPct  Int       @default(0)   // descuento en porcentaje
+  validFrom   DateTime
+  validTo     DateTime
+  createdAt   DateTime   @default(now())
+  
+createdById  String
+  createdBy    Account    @relation("OffersCreated", fields: [createdById], references: [id])
+
+
+
+planId       String     @unique
+  plan         CreditPlan @relation(fields: [planId], references: [id])
+}
+
+/// Historial detallado de créditos (recargas, consumo, ajustes)
+model CreditHistory {
+  id         String     @id @default(uuid())
+  user       User       @relation(fields: [userId], references: [id])
+  userId     String
+  type       CreditType // Recharge, Gift, Refund
+  credits    Int
+  amount     Decimal    @db.Decimal(10, 2) // $ equivalente si aplica
+  createdAt  DateTime   @default(now())
+  note       String?    @db.VarChar(255)
+}
+
+/// Ajusto tu modelo de Payment para enlazar con el plan
+model Payment {
+  id           String      @id @default(cuid())
+  userId       String
+  user         User        @relation(fields: [userId], references: [id])
+  planId       String?     // plan comprado
+  plan         CreditPlan? @relation(fields: [planId], references: [id])
+  preferenceId String      @unique
+  credits      Int
+  amount       Decimal     @db.Decimal(10, 2)
+  status       String
+  createdAt    DateTime    @default(now())
+}
+
+
+model CompanyInfo {
+  id          Int      @id @default(1)
+  name        String   @db.VarChar(255)  // Nombre legal de la empresa
+  legalName   String?  @db.VarChar(255)  // Razón social
+  ruc         String?  @db.VarChar(50)   // RUC / NIF / CIF
+  email       String?  @db.VarChar(150)
+  phone       String?  @db.VarChar(50)
+  address     String?  @db.VarChar(255)
+  website     String?  @db.VarChar(255)
+  logoUrl     String?  @db.VarChar(255)
+  supportEmail String? @db.VarChar(150)
+  supportPhone String? @db.VarChar(50)
+  facebookUrl  String? @db.VarChar(255)
+  instagramUrl String? @db.VarChar(255)
+  twitterUrl   String? @db.VarChar(255)
+  linkedinUrl  String? @db.VarChar(255)
+  privacyPolicyUrl String? @db.VarChar(255)
+  termsUrl         String? @db.VarChar(255)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  apps        AppVersion[]  // Relación con las versiones de apps
+  paymentConfig PaymentGatewayConfig[]
+
+  driverConfig     DriverConfig?        @relation(fields: [driverConfigId], references: [id])
+  driverConfigId   Int?                 @unique
+  configPayments ConfigPayments?
+}
+
+
+model DriverConfig {
+  id            Int         @id @default(autoincrement())
+  RADIUS_METERS Int
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  company       CompanyInfo?
+}
+
+
+
+
+
+
+enum PaymentType {
+  ONE_TIME       // Pago único
+  SUBSCRIPTION   // Suscripción
+  CONNECT_ACCOUNT // Cobro mediante cuenta conectada
+  BUSINESS_SUBSCRIPTION
+}
+
+model PaymentGatewayConfig {
+  id          String     @id @default(uuid())
+  company     CompanyInfo   @relation(fields: [companyId], references: [id])
+  companyId   Int
+  // Tipo de pago
+  type          PaymentType @default(ONE_TIME)
+
+  // Mercado Pago - Producción
+  mpAccessTokenProd String?   @db.VarChar(255)
+  mpClientIdProd    String?  @db.VarChar(255)
+  mpClientSecretProd String?  @db.VarChar(255)
+  mpPublicKeyProd    String?   @db.VarChar(255)
+
+  // Mercado Pago - Sandbox / Prueba
+  mpAccessTokenSandbox String?   @db.VarChar(255)
+  mpClientIdSandbox    String?   @db.VarChar(255)
+  mpClientSecretSandbox String?  @db.VarChar(255)
+  mpPublicKeySandbox    String?   @db.VarChar(255)
+  // Opcional: indicar si por defecto se usa sandbox o producción
+  useSandbox    Boolean    @default(true)
+
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+
+
+
+
+enum Platform {
+  ANDROID
+  IOS
+  WEB
+}
+
+model AppVersion {
+  id            String     @id @default(uuid())
+  companyId     Int
+  company       CompanyInfo @relation(fields: [companyId], references: [id])
+
+  platform      Platform   // ANDROID, IOS, WEB
+  version       String     // Ej: "1.0.3"
+  buildNumber   Int?       // build interno, ej: 15
+  changelog     String?    // notas de cambios
+  apkUrl        String?    // link descarga (Android)
+  iosUrl        String?    // link AppStore
+  webUrl        String?    // link WebApp (si aplica)
+  mandatory     Boolean    @default(false) // si es obligatoria la actualización
+
+
+  uploadedById  String       // ID del admin que subió la app
+  uploadedBy    Account      @relation(fields: [uploadedById], references: [id])
+  
+  releaseDate   DateTime   @default(now())
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+}
+
+
+model ChatConversation {
+  id        String        @id @default(uuid())
+  driverId  String
+  userId    String
+  messages  ChatMessage[] // Relación inversa
+
+  driver    DriverProfile @relation("DriverChats", fields: [driverId], references: [id], map: "FK_ChatConversation_driver")
+  user      User          @relation("UserChats", fields: [userId], references: [id], map: "FK_ChatConversation_user")
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @default(now()) @updatedAt
+
+  @@unique([driverId, userId])
+}
+enum SenderType {
+  DRIVER
+  USER
+}
+
+
+model ChatMessage {
+  id             String           @id @default(uuid())
+  conversationId String
+  conversation   ChatConversation @relation(fields: [conversationId], references: [id])
+
+  senderType     SenderType
+  senderDriverId String?          
+  senderDriver   DriverProfile?   @relation("SentByDriver", fields: [senderDriverId], references: [id], map: "FK_ChatMessage_driver")
+  senderUserId   String?          
+  senderUser     User?            @relation("SentByUser", fields: [senderUserId], references: [id], map: "FK_ChatMessage_user")
+
+
+// NUEVO: Campos del receptor
+  receiverType     SenderType      // Puede ser DRIVER o USER
+  receiverDriverId String?          
+  receiverDriver   DriverProfile?  @relation("ReceivedByDriver", fields: [receiverDriverId], references: [id], map: "FK_ChatMessage_receiver_driver")
+  receiverUserId   String?          
+  receiverUser     User?           @relation("ReceivedByUser", fields: [receiverUserId], references: [id], map: "FK_ChatMessage_receiver_user")
+
+  content        String
+  read           Boolean          @default(false)
+  createdAt      DateTime         @default(now())
+}
+
+
+enum SubscriptionStatus {
+  PENDING     // Suscripción creada pero aún no confirmada
+  ACCEPTED      // Cobro exitoso 
+  CANCELLED   // Cancelada por el usuario o el sistema
+  PAST_DUE    // Pago fallido o vencido
+}
+
+model Subscription {
+  id             Int                 @id @default(autoincrement())
+  accountId      String              // vínculo directo con Account
+  account        Account             @relation(fields: [accountId], references: [id])
+  subscriptionPlanId   Int
+  subscriptionPlan     SubscriptionPlan    @relation(fields: [subscriptionPlanId], references: [id])
+  planCode       String              // "10", "15", "30"
+  price          Float
+  tripsAllowed   Int
+  tripsRemaining Int
+  paymentMethod       String?
+  status         SubscriptionStatus  @default(PENDING)
+  preapprovalId  String? @unique
+  startAt        DateTime?
+  nextRenewal    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+    accountSubscriptions AccountSubscription[]
+}
+
+model SubscriptionPlan {
+  id           Int      @id @default(autoincrement())
+  planCode     String   @unique // "10", "15", "30"
+  name         String   // Nombre del plan, se usará como "reason" en Mercado Pago
+  price        Float
+  tripsAllowed Int
+  description  String?   // descripción opcional del plan
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  subscriptions Subscription[] // relación inversa
+}
+
+
+model AccountSubscription {
+  id                     Int       @id @default(autoincrement())
+  accountId              String
+  account                Account   @relation(fields: [accountId], references: [id])
+  subscriptionId         Int
+  subscription           Subscription @relation(fields: [subscriptionId], references: [id])
+  active                 Boolean   @default(true)
+  tripsRemaining         Int
+  startAt                DateTime
+  endAt                  DateTime?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  // Back relations
+  subscriptionHistories  SubscriptionHistory[]
+  accountSubscriptionTrips AccountSubscriptionTrip[]
+
+  @@unique([accountId, subscriptionId])
+}
+
+model SubscriptionHistory {
+  id                     Int       @id @default(autoincrement())
+  accountSubscriptionId  Int
+  accountSubscription    AccountSubscription @relation(fields: [accountSubscriptionId], references: [id])
+  status                 SubscriptionStatus
+  tripsRemaining         Int
+  price                  Float
+  changedAt              DateTime @default(now())
+}
+
+model AccountSubscriptionTrip {
+  id                     Int       @id @default(autoincrement())
+  accountSubscriptionId  Int
+  accountSubscription    AccountSubscription @relation(fields: [accountSubscriptionId], references: [id])
+  
+  reservationId          String?    
+  reservation            Reservation? @relation(fields: [reservationId], references: [id])
+
+  used                   Boolean    @default(false)
+  usedAt                 DateTime?
+  origin                 String?    
+  destination            String?
+  pricePaid              Decimal?   @db.Decimal(10,2)
+  createdAt              DateTime   @default(now())
+  updatedAt              DateTime   @updatedAt
+}
+
+
+
+
+
+
+
+
+
+
+// TABLAS PARA EMPRESAS ALQUILADAS
+
+
+model CompanyTenant {
+  id            String        @id @default(uuid())
+  name          String
+  ruc           String?
+  address       String?
+  phone         String?
+  email         String?      
+  status        CompanyStatus  @default(PENDING)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  type          CompanyType    @default(INDEPENDIENTE)
+  users         CompanyUser[]
+  buses         Bus[]
+  subscriptions SubscriptionPayment[]
+  score           CompanyScore?          @relation("CompanyTenantScore")
+  publicData      CompanyPublicData?     @relation("CompanyTenantPublicData")
+  roles     CompanyRole[]
+  terminals       Terminal[]
+  busAvailabilities BusAvailability[]
+  paymentGateways CompanyPaymentGateway[]
+ // 🔥 RELACIÓN DE FACTURACIÓN ELECTRÓNICA
+  electronicBilling CompanyElectronicBilling?
+    electronicInvoices ElectronicInvoice[]
+
+  mpAccount           CompanyMPAccount?
+}
+
+model CompanyMPAccount {
+  id            String        @id @default(uuid())
+
+  // Relación 1–1 con CompanyTenant
+  companyId     String        @unique
+  company       CompanyTenant @relation(fields: [companyId], references: [id])
+
+  collectorId   BigInt
+  accessToken   String        @db.Text
+  refreshToken  String        @db.Text
+  tokenType     String
+  expiresIn     Int
+  scope         String
+  publicKey     String
+  liveMode      Boolean
+  connectedAt   DateTime      @default(now())
+
+  codeVerifier  String?
+}
+
+model CompanyElectronicBilling {
+  id             String        @id @default(uuid())
+  companyId      String        @unique
+  company        CompanyTenant @relation(fields: [companyId], references: [id])
+
+  provider       String        @default("NUBEFACT") // por si luego usas otro proveedor
+
+  apiUrl         String
+ apiToken       String        @db.VarChar(500)
+
+  mode           BillingMode   @default(DEMO) // DEMO | PRODUCTION
+
+  defaultSerieFactura  String? // F001
+  defaultSerieBoleta   String? // B001
+  invoices           ElectronicInvoice[]  // relación 1:N
+
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+}
+
+enum BillingMode {
+  DEMO
+  PRODUCTION
+}
+
+model ElectronicInvoice {
+  id           String        @id @default(uuid())
+
+  companyId    String
+  company      CompanyTenant @relation(fields: [companyId], references: [id])
+
+  billingConfigId String?
+  billingConfig   CompanyElectronicBilling? @relation(fields: [billingConfigId], references: [id])
+
+  tipoComprobante  Int
+  serie            String
+  numero           Int
+
+  aceptadaPorSunat Boolean
+  sunatDescripcion String?
+  sunatNote        String?
+  sunatResponseCode String?
+  sunatSoapError   String?
+
+  enlace            String?
+  enlacePdf         String?
+  enlaceXml         String?
+  enlaceCdr         String?
+
+  codigoHash        String?
+  digestValue       String?
+  codigoBarras      String?
+  cadenaQR          String?
+
+  rawResponse       Json               // aquí guardas TODO el JSON de Nubefact
+
+  createdAt         DateTime           @default(now())
+}
+
+
+
+enum ProviderType {
+  Stripe
+  MercadoPago
+
+}
+
+model CompanyPaymentGateway {
+  id          String      @id @default(uuid())
+  companyId   String
+  provider    ProviderType  @default(MercadoPago)     
+  publicKey   String?
+  secretKey   String?     // encriptado antes de guardar
+  metadata    Json?       
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  company     CompanyTenant @relation(fields: [companyId], references: [id], onDelete: Cascade)
+}
+
+
+
+
+
+
+
+
+
+
+
+
+model CompanyRole {
+  id          String         @id @default(uuid())
+  name        String
+  companyId   String?
+  company     CompanyTenant?  @relation(fields: [companyId], references: [id])
+  users       CompanyUser[]
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+enum CompanyType {
+  EMPRESA
+  INDEPENDIENTE
+}
+enum CompanyStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING
+}
+
+
+
+model CompanyUser {
+  id          String       @id @default(uuid())
+  companyId   String
+  company     CompanyTenant @relation(fields: [companyId], references: [id])
+  first_name  String?
+  last_name    String?
+  dni         String?
+  address     String?
+  email       String       @unique
+  password    String
+  phone       String?
+  avatar      String?
+  roleId      String?
+  role        CompanyRole?        @relation(fields: [roleId], references: [id])
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  sessions    CompanyUserSession[]
+  passwordResets CompanyUserPasswordReset[]
+}
+model CompanyUserPasswordReset {
+  id            String       @id @default(uuid())
+  companyUserId String
+  token         String?
+  expiresAt     DateTime
+  used          Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+  codeValidate  Boolean      @default(false)
+
+  companyUser   CompanyUser  @relation(fields: [companyUserId], references: [id])
+}
+
+enum UserRole {
+  ADMIN
+  SUBADMIN
+  COLLABORATOR
+}
+enum VehicleTypeCompany {
+  auto            // Automóvil
+  station_wagon   // Station Wagon
+  suv             // SUV
+  minivan         // Minivan
+  van             // Van
+  microbus        // Microbús
+  minibus         // Minibús
+  bus             // Bus
+  coach           // Ómnibus / Coach
+}
+
+model Bus {
+  id           String         @id @default(uuid())
+  companyId    String
+  company      CompanyTenant  @relation(fields: [companyId], references: [id])
+  name         String
+  model        String
+  plate        String         @unique
+  floors       Int
+  seatsTotal   Int
+  status       BusStatus      @default(ACTIVE)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  seats      BusSeat[]
+  reservationBus   ReservationBus[]
+    layout         BusLayout?     @relation("BusToLayout")
+  // Relación con tu modelo Route existente
+  routeId      String?
+  route        Route?         @relation(fields: [routeId], references: [id])
+  type         String?
+  services     BusService[]
+  photos       BusPhoto[]
+  availabilities BusAvailability[]
+  allowPackages  Boolean  @default(false)
+  maxWeight      Float?
+  maxSize        String?
+  typeVehicle    VehicleTypeCompany? @default(bus)
+  chofer          Chofer?
+}
+
+
+model Chofer {
+  id        String   @id @default(uuid())
+  name      String
+  licencia  String   @unique
+  telefono  String
+
+  // Relación 1:1 con Bus
+  busId     String   @unique
+  bus       Bus      @relation(fields: [busId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+
+
+model Service {
+  id          String        @id @default(uuid())
+  name        String        @unique
+  description String?
+  icon        String?       // ícono como string
+  busServices BusService[]  // relación inversa con BusService
+}
+
+model BusService {
+  id        String   @id @default(uuid())
+  busId     String
+  bus       Bus      @relation(fields: [busId], references: [id])
+  serviceId String
+  service   Service  @relation(fields: [serviceId], references: [id])
+ status       BusStatus      @default(ACTIVE)
+  @@unique([busId, serviceId]) // evita duplicados
+}
+
+enum BusStatus {
+  ACTIVE
+  INACTIVE
+  MAINTENANCE
+}
+
+
+enum SeatOperationalStatus {
+  ACTIVE      // asiento operativo y normal
+  INACTIVE    // asiento fuera de servicio
+  MAINTENANCE // asiento en mantenimiento
+}
+
+enum SeatBookingStatus {
+  AVAILABLE  // libre para reservar
+  RESERVED   // alguien ya lo reservó
+  RECLINABLE // opcional, si quieres indicar algo especial
+}
+
+
+
+
+model BusLayout {
+  id            String   @id @default(uuid())
+  busId         String   @unique
+  rows          Int
+  columns       Json
+  floor         Int
+  layoutType    String
+  specialSeats  Json
+  showRearSeats Boolean
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+   bus           Bus      @relation("BusToLayout", fields: [busId], references: [id])
+}
+enum SeatType {
+  STANDARD
+  VIP
+  RECLINABLE
+}
+
+
+
+model BusPhoto {
+  id        String   @id @default(uuid())
+  busId     String
+  bus       Bus      @relation(fields: [busId], references: [id])
+  url       String
+  type      PhotoType
+  createdAt DateTime  @default(now())
+
+  @@index([busId])
+}
+
+enum PhotoType {
+  FRONT
+  SIDE
+  INSIDE
+  PLATE
+  OTHER
+}
+
+model CompanyUserSession {
+  id          String      @id @default(uuid())
+  companyUserId String
+  token     String    @unique @db.VarChar(768)
+  tokenfcm      String?    @db.VarChar(512)   
+  createdAt   DateTime    @default(now())
+  expiresAt   DateTime
+  isActive    Boolean     @default(true)
+
+  companyUser CompanyUser @relation(fields: [companyUserId], references: [id])
+}
+
+
+
+model CompanyScore {
+  id          String         @id @default(uuid())
+  companyId   String         @unique
+  company     CompanyTenant  @relation("CompanyTenantScore", fields: [companyId], references: [id])
+  average     Float          @default(0)
+  totalVotes  Int            @default(0)
+  updatedAt   DateTime       @updatedAt
+}
+
+model CompanyPublicData {
+  id          String         @id @default(uuid())
+  companyId   String         @unique
+  company     CompanyTenant  @relation("CompanyTenantPublicData", fields: [companyId], references: [id])
+  logoUrl     String
+  website     String?
+  description String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+}
+
+
+
+
+
+
+
+
+// Subscripciones para panel de buses
+enum PlanBillingType {
+  SUBSCRIPTION
+  COMMISSION
+}
+
+
+model BusPanelPlan {
+  id              String               @id @default(uuid())
+  name            String
+  maxVehicles     Int?
+  unlimitedVehicles Boolean             @default(false)
+  cost            Float
+  hasMonthly      Boolean              @default(false)
+  description     String?
+  hasAnnual       Boolean              @default(false)
+  discount        Float?               @default(0)
+  commissionRate    Float?                 @default(0) // Ej. 0.05 = 5%
+  type          CompanyType    @default(INDEPENDIENTE)
+  billingType       PlanBillingType        @default(COMMISSION)
+  status          Status        @default(Active)
+  adminCreatedId  String
+  adminCreated    Account              @relation("BusPanelPlansCreated", fields: [adminCreatedId], references: [id])
+  featuresPivot   FeatureBusPanelPlan[]
+  created_at      DateTime             @default(now())
+  updated_at      DateTime             @updatedAt
+  subscriptions    SubscriptionPayment[] // Todos los pagos asociados a este plan
+}
+
+model Feature {
+  id              String               @id @default(uuid())
+  name            String
+  description     String?
+  featuresPivot   FeatureBusPanelPlan[]
+  createdBy     String
+  createdByUser Account              @relation("AccountToFeature", fields: [createdBy], references: [id])
+}
+
+model FeatureBusPanelPlan {
+  id              String         @id @default(uuid())
+  planId          String
+  featureId       String
+
+  plan            BusPanelPlan   @relation(fields: [planId], references: [id])
+  feature         Feature        @relation(fields: [featureId], references: [id])
+}
+
+
+model SubscriptionPayment {
+  id                  String               @id @default(uuid())
+  companyTenantId     String
+  companyTenant       CompanyTenant        @relation(fields: [companyTenantId], references: [id])
+  planId              String
+  plan                BusPanelPlan         @relation(fields: [planId], references: [id])
+  paymentId           String?
+  amount              Float?
+  currency            String?               @default("PEN")
+  method              String?                  // método de pago
+  gatewayId           Float?                  // ID del gateway o de la transacción
+  period              String?                  // período de la suscripción (mensual, anual, etc.)
+  status              SubscriptionPaymentStatus @default(PENDING)
+  billingType PlanBillingType @default(SUBSCRIPTION)
+  startDate           DateTime
+  endDate             DateTime?
+  approvedAt          DateTime?
+  rejectedAt          DateTime?
+  metadata            Json?
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
+}
+
+
+enum SubscriptionPaymentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  EXPIRED
+}
+enum TravelType {
+  standardTrip   // Standard trip (viaje normal)
+  tourismTrip    // Tourism trip (viaje de turismo)
+  studyExcursion // Study excursion (excursión de estudio)
+}
+
+
+model BusAvailability {
+  id        String   @id @default(uuid())
+  busId     String
+  bus       Bus      @relation(fields: [busId], references: [id])
+  startDate DateTime
+  endDate   DateTime
+  departureTime     String
+  durationMinutes   String       
+  arrivalTime       String
+  available Boolean  @default(true)
+  price            Decimal  @db.Decimal(10,2)
+  type          TravelType @default(standardTrip)
+ // Relaciones a terminales
+  departureTerminalId String
+  departureTerminal   Terminal @relation("DepartureTerminal", fields: [departureTerminalId], references: [id])
+
+  arrivalTerminalId   String
+  arrivalTerminal     Terminal @relation("ArrivalTerminal", fields: [arrivalTerminalId], references: [id])
+
+  reservations ReservationBus[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  companyTenantId           String
+  companyTenant             CompanyTenant @relation(fields: [companyTenantId], references: [id])
+  encomiendaCost       Decimal  @db.Decimal(10,2) @default(0.00)
+
+}
+
+model Terminal {
+  id              String         @id @default(uuid())
+  name            String
+  address         String?
+  city            String?
+  phone           String?
+  companyTenantId String
+  companyTenant   CompanyTenant  @relation(fields: [companyTenantId], references: [id])
+
+  // Relaciones inversas
+  departures      BusAvailability[] @relation("DepartureTerminal")
+  arrivals        BusAvailability[] @relation("ArrivalTerminal")
+
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+}
+
+
+model ReservationSeatBus {
+  id               String         @id @default(uuid())
+  seatId           String
+  reservationBusId String
+  reservationBus   ReservationBus @relation(fields: [reservationBusId], references: [id])
+  seat             BusSeat        @relation(fields: [seatId], references: [id])
+  @@unique([reservationBusId, seatId])
+}
+model BusSeat {
+  id            String   @id @default(uuid())
+  busId         String
+  seatCode      String   // "1-1-L-1" o "1-driver"
+  name          String
+  position      String?  // "left"|"right"|"driver"|etc
+  column        Int
+  row           Int
+  floor         Int
+  operationalStatus      SeatOperationalStatus @default(ACTIVE)
+  bookingStatus          SeatBookingStatus     @default(AVAILABLE)
+  isSpecial     Boolean  @default(false)
+  positionIndex Int?
+  meta          Json?    // campos extra o historial pequeño
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  bus           Bus      @relation(fields: [busId], references: [id])
+  reservations  ReservationSeatBus[]
+  @@unique([busId, seatCode])
+  @@index([busId])
+}
+
+model ReservationPayment {
+  id             String          @id @default(cuid())
+  reservationId  String
+  reservation    ReservationBus  @relation(fields: [reservationId], references: [id])
+  amount         Decimal         @db.Decimal(10, 2)
+  status         String
+  method         String?         // ej. 'CARD', 'CASH', 'TRANSFER'
+  preferenceId   String?         @unique  // si usas algún sistema de pago externo
+  createdAt      DateTime        @default(now())
+}
+
+
+enum TyposNotificationCompanyTenant {
+  /// Notificación genérica o común sin categoría específica
+  Common
+  /// Notificación del sistema (por mantenimiento, actualizaciones, etc.)
+  System
+  /// Notificación de alerta importante
+  Alert
+  /// Notificación de advertencia o posible problema
+  Warning
+  /// Notificación informativa o de estado general
+  Info
+  /// Notificación relacionada con pagos (confirmación, fallo, reembolso, etc.)
+  Payment
+  /// Notificación relacionada con reservas (creación, modificación, cancelación, etc.)
+  Reservation
+  /// Notificación cuando el pasajero califica la reserva (rating general)
+  ReservationRating
+}
+
+
+model NotificationCompanyTenant {
+  id            String           @id @default(uuid())
+  title         String           @db.VarChar(255)
+  body          String?
+  typos         TyposNotificationCompanyTenant  @default(Common)
+  isRead        Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  senderPassengerId String?
+senderPassenger    User? @relation("SentByPassenger", fields: [senderPassengerId], references: [id])
+
+  // Sistema
+  systemGenerated Boolean         @default(false)
+}
+
+
+

@@ -1,0 +1,15 @@
+/* // app/(tabs)/HomeListLayout.tsx
+import { WalletProvider } from "@/context/WalletContext";
+import { Tabs } from "expo-router";
+
+export default function HomeListLayout() {
+    return (
+        <WalletProvider>
+            <Tabs>
+                <Tabs.Screen name="index" />
+                <Tabs.Screen name="historial" />
+            </Tabs>
+        </WalletProvider>
+    );
+}
+ */
