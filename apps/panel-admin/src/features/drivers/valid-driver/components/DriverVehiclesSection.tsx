@@ -12,6 +12,7 @@ import { formatDate, getStatusColor } from "../utils/driverUtils";
 
 interface Props {
   driver: Driver;
+  canReview: boolean;
   expanded: SectionDriverState; // objeto de secciones
   toggleSection: (section: "vehicles") => void;
   handleImageClick: (imgSrc: string) => void;
@@ -20,6 +21,7 @@ interface Props {
 
 export const DriverVehiclesSection = ({
   driver,
+  canReview,
   expanded,
   toggleSection,
   handleImageClick,
@@ -99,6 +101,7 @@ export const DriverVehiclesSection = ({
               onImageClick={handleImageClick}
               onApprovePhoto={handleApproveVehiclePhoto}
               onRejectPhoto={photoReject.openDialog}
+              canReview={canReview}
               formatDate={formatDate}
               getStatusColor={getStatusColor}
             />
@@ -106,13 +109,15 @@ export const DriverVehiclesSection = ({
         </Box>
       </Collapse>
 
-      <RejectDialog
-        open={photoReject.dialog.open}
-        onClose={photoReject.closeDialog}
-        onConfirm={handleRejectVehiclePhoto}
-        itemId={photoReject.dialog.id}
-        itemType={`Foto ${photoReject.dialog.type}`}
-      />
+      {canReview && (
+        <RejectDialog
+          open={photoReject.dialog.open}
+          onClose={photoReject.closeDialog}
+          onConfirm={handleRejectVehiclePhoto}
+          itemId={photoReject.dialog.id}
+          itemType={`Foto ${photoReject.dialog.type}`}
+        />
+      )}
     </Box>
   );
 };

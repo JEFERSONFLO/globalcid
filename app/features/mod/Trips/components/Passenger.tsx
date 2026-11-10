@@ -77,7 +77,7 @@ const Passenger = ({
             {reservations.length > 0 ? (
                 reservations.map((reservation) => {
                     const passenger = reservation.passenger;
-                    const credits =
+                    const totalFare =
                         reservation.seatsReserved * reservation.route.costPerSeat;
 
                     return (
@@ -108,8 +108,7 @@ const Passenger = ({
                                         </Text>
 
                                         <Text style={styles.passengerSeats}>
-                                            {reservation.seatsReserved} asiento(s) • {credits}{" "}
-                                            créditos
+                                            {reservation.seatsReserved} asiento(s) • Tarifa: S/ {totalFare.toFixed(2)}
                                         </Text>
                                     </View>
                                     {/* Acciones movidas debajo del nombre */}

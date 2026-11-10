@@ -1,7 +1,7 @@
 import { TripRequestInterface } from "@/features/mod/dashboard/interfaces/TripsRequest.interface";
 import { colors } from "@/theme/colors";
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
 interface TripCardProps {
@@ -12,6 +12,14 @@ interface TripCardProps {
 }
 
 const TripCard = ({ trip, onViewDetails, onAccept, onReject }: TripCardProps) => {
+    const expiry = Date.parse(trip.expiresAt || '') || Date.parse(trip.createdAt) + 30_000;
+    const [secondsLeft, setSecondsLeft] = useState(() => Math.max(0, Math.ceil((expiry - Date.now()) / 1000)));
+    useEffect(() => {
+        const update = () => setSecondsLeft(Math.max(0, Math.ceil((expiry - Date.now()) / 1000)));
+        update();
+        const interval = setInterval(update, 1000);
+        return () => clearInterval(interval);
+    }, [expiry]);
     return (
         <View style={styles.tripRequestCard}>
             <View style={styles.requestHeader}>
@@ -56,10 +64,16 @@ const TripCard = ({ trip, onViewDetails, onAccept, onReject }: TripCardProps) =>
                 </View>
 
                 {(onAccept || onReject) && (
+                    <Text style={{ color: secondsLeft > 0 ? colors.primary : colors.error, fontWeight: "600", marginBottom: 8 }}>
+                        {secondsLeft > 0 ? `Responde en ${secondsLeft} s` : "Tiempo de respuesta agotado"}
+                    </Text>
+                )}
+                {(onAccept || onReject) && (
                     <View style={styles.requestActions}>
                         {onReject && (
                             <TouchableOpacity
                                 style={[styles.rejectButton, { backgroundColor: colors.error }]}
+                                disabled={secondsLeft === 0}
                                 onPress={() => onReject(trip.id)}
                             >
                                 <Ionicons name="close" size={16} color={colors.white} />
@@ -69,6 +83,7 @@ const TripCard = ({ trip, onViewDetails, onAccept, onReject }: TripCardProps) =>
                         {onAccept && (
                             <TouchableOpacity
                                 style={[styles.acceptButton, { backgroundColor: colors.success }]}
+                                disabled={secondsLeft === 0}
                                 onPress={() => onAccept(trip)}
                             >
                                 <Ionicons name="checkmark" size={16} color={colors.white} />

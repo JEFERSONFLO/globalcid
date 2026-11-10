@@ -1,5 +1,5 @@
 import { HttpModule } from '@nestjs/axios';
-import { forwardRef, Module } from '@nestjs/common';
+import { Module } from '@nestjs/common';
 import { FleetNotificationsUseCase } from 'src/aplication/use-cases/panelbus/notifications/fleet-notifications.use-case';
 import { DashboardAdminUseCase } from 'src/aplication/use-cases/admin/dashboard/dashboard.admin.use-case';
 
@@ -12,7 +12,7 @@ import { PayrollController } from './drivers/payroll/payroll.controller';
 
 
 @Module({
-  imports: [InfrastructureModule, forwardRef(() => PresenceModule), HttpModule],
+  imports: [InfrastructureModule, PresenceModule, HttpModule],
   controllers: [
     PayrollController,
   ],

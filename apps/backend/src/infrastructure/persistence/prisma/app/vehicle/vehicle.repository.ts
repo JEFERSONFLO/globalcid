@@ -65,6 +65,7 @@ export class PrismaVehicleRepository implements VehicleRepository {
         driver: {
           trips: {
             none: { status: 'InProgress' },
+            some: { status: 'Available', agreedPrice: { gt: 0 } },
           },
           vehicles: {
             some: { seatsInfo: { some: { isAvailable: true } } },
@@ -81,6 +82,7 @@ export class PrismaVehicleRepository implements VehicleRepository {
               select: {
                 seatsAvailable: true,
                 status: true,
+                agreedPrice: true,
               },
             },
             user: {
@@ -127,8 +129,13 @@ export class PrismaVehicleRepository implements VehicleRepository {
       const currentScore = owner?.driverScore?.currentScore ?? 0;
       const starRating = convertScoreToStars(currentScore);
 
+      const pricedTrip = trips.find(
+        (trip) => trip.status === 'Available' && trip.agreedPrice != null,
+      );
+
       return {
         ...vehicle,
+        farePerSeat: pricedTrip?.agreedPrice == null ? null : Number(pricedTrip.agreedPrice),
         owner: {
           id: owner?.user.account.id,
           driverScore: { currentScore: starRating },

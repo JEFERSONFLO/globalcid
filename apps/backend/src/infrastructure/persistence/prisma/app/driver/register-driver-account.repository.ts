@@ -1,6 +1,7 @@
 import {
   BadGatewayException,
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -38,6 +39,13 @@ export class PrismaRegisterDriverAccountRepository {
     private readonly firebaseService: FirebaseService,
     private readonly notificationAdminRepository: PrismaNotificationAdminRepository,
   ) {}
+
+  private async reopenDriverReview(driverProfileId: string) {
+    await prisma.driverProfile.updateMany({
+      where: { id: driverProfileId, status: { not: DriverStatus.Pending } },
+      data: { status: DriverStatus.Pending, rejectionReason: null, verifiedAt: null, reviewedBy: null },
+    });
+  }
 
   async stepupdate(id: string, step: DriverRegistrationStep) {
     return await prisma.driverProfile.update({
@@ -194,21 +202,39 @@ export class PrismaRegisterDriverAccountRepository {
     }
     const driverProfileId = this.requireDriverProfileId(user);
 
-    const facedriver = await prisma.driverFace.create({
-      data: {
-        driverProfileId,
-        type: data.type,
-        url: data.url || '',
-        status: FaceStatus.Pending,
-        updatedAt: new Date(),
-      },
+    const existingFace = await prisma.driverFace.findFirst({
+      where: { driverProfileId, type: data.type },
+      orderBy: { createdAt: 'desc' },
     });
+    if (existingFace && existingFace.status !== FaceStatus.Rejected) {
+      throw new ConflictException('Esta fotografía no está rechazada');
+    }
+    const facedriver = existingFace
+      ? await prisma.driverFace.update({
+          where: { id: existingFace.id },
+          data: {
+            url: data.url || '',
+            status: FaceStatus.Pending,
+            rejectionReason: null,
+          },
+        })
+      : await prisma.driverFace.create({
+          data: {
+            driverProfileId,
+            type: data.type,
+            url: data.url || '',
+            status: FaceStatus.Pending,
+          },
+        });
+    if (existingFace) {
+      await this.reopenDriverReview(driverProfileId);
+    }
     const faceTypes = await prisma.driverFace.findMany({
       where: { driverProfileId },
       select: { type: true },
     });
     const completedFaceTypes = new Set(faceTypes.map(photo => photo.type));
-    if (['FRONTAL', 'IZQUIERDA', 'DERECHA'].every(type => completedFaceTypes.has(type as any))) {
+    if (!existingFace && ['FRONTAL', 'IZQUIERDA', 'DERECHA'].every(type => completedFaceTypes.has(type as any))) {
       await this.stepupdate(driverProfileId, 'VEHICLE');
     }
     return facedriver;
@@ -243,15 +269,33 @@ export class PrismaRegisterDriverAccountRepository {
     }
 
     const driverProfileId = this.requireDriverProfileId(user);
-    const vehicleId = this.requireVehicleId(user);
+    const vehicleId = data.vehicleId || this.requireVehicleId(user);
+    if (!user.driverProfile?.vehicles?.some(vehicle => vehicle.id === vehicleId)) {
+      throw new BadRequestException('Vehículo no encontrado para este conductor');
+    }
 
-    await prisma.vehiclePhoto.create({
-      data: {
-        vehicleId,
-        url: data.url || '',
-        type: data.type,
-      },
+    const existingPhoto = await prisma.vehiclePhoto.findFirst({
+      where: { vehicleId, type: data.type },
+      orderBy: { createdAt: 'desc' },
     });
+    if (existingPhoto && existingPhoto.status !== DriverStatus.Rejected) {
+      throw new ConflictException('Esta fotografía no está rechazada');
+    }
+    if (existingPhoto) {
+      await prisma.vehiclePhoto.update({
+        where: { id: existingPhoto.id },
+        data: {
+          url: data.url || '',
+          status: DriverStatus.Pending,
+          rejectionReason: null,
+        },
+      });
+      await this.reopenDriverReview(driverProfileId);
+    } else {
+      await prisma.vehiclePhoto.create({
+        data: { vehicleId, url: data.url || '', type: data.type },
+      });
+    }
     const galleryTypes = await prisma.vehiclePhoto.findMany({
       where: { vehicleId },
       select: { type: true },
@@ -261,7 +305,7 @@ export class PrismaRegisterDriverAccountRepository {
       'FRONT', 'BACK', 'LEFT_SIDE', 'RIGHT_SIDE', 'DASHBOARD',
       'FRONT_SEATS', 'REAR_SEATS', 'LICENSE_PLATE',
     ];
-    if (requiredGalleryTypes.every(type => completedGalleryTypes.has(type as any))) {
+    if (!existingPhoto && requiredGalleryTypes.every(type => completedGalleryTypes.has(type as any))) {
       await this.stepupdate(driverProfileId, 'ROUTES_VEHICLE');
     }
     return { success: true };
@@ -341,29 +385,51 @@ export class PrismaRegisterDriverAccountRepository {
     }
     const driverProfileId = this.requireDriverProfileId(user);
     const vehicle = await prisma.vehicle.findFirst({
-      where: { ownerId: driverProfileId },
+      where: { ownerId: driverProfileId, ...(data.vehicleId ? { id: data.vehicleId } : {}) },
     });
     if (!vehicle) {
       throw new BadRequestException('El usuario no tiene vehículos registrados');
     }
     const vehicleId = vehicle.id;
-    const createDocumentVehicle = await prisma.vehicleDocument.create({
-      data: {
-        vehicleId,
-        type: data.type,
-        number: data.number,
-        validFrom: data.validFrom,
-        validUntil: data.validUntil,
-        fileUrl: data.fileUrl,
-      },
+    const existingDocument = await prisma.vehicleDocument.findFirst({
+      where: { vehicleId, type: data.type },
+      orderBy: { createdAt: 'desc' },
     });
+    if (existingDocument && existingDocument.status !== DriverStatus.Rejected) {
+      throw new ConflictException('Este documento no está rechazado');
+    }
+    const createDocumentVehicle = existingDocument
+      ? await prisma.vehicleDocument.update({
+          where: { id: existingDocument.id },
+          data: {
+            fileUrl: data.fileUrl,
+            ...(data.number ? { number: data.number } : {}),
+            ...(data.validFrom ? { validFrom: data.validFrom } : {}),
+            ...(data.validUntil ? { validUntil: data.validUntil } : {}),
+            status: DriverStatus.Pending,
+            rejectionReason: null,
+          },
+        })
+      : await prisma.vehicleDocument.create({
+          data: {
+            vehicleId,
+            type: data.type,
+            number: data.number,
+            validFrom: data.validFrom,
+            validUntil: data.validUntil,
+            fileUrl: data.fileUrl,
+          },
+        });
+    if (existingDocument) {
+      await this.reopenDriverReview(driverProfileId);
+    }
     const documentTypes = await prisma.vehicleDocument.findMany({
       where: { vehicleId },
       select: { type: true },
     });
     const completedDocumentTypes = new Set(documentTypes.map(document => document.type));
     const requiredDocumentTypes = ['SOAT', 'LICENSE', 'PROPERTY_CARD', 'TECHNICAL_REVIEW'];
-    if (requiredDocumentTypes.every(type => completedDocumentTypes.has(type as any))) {
+    if (!existingDocument && requiredDocumentTypes.every(type => completedDocumentTypes.has(type as any))) {
       await this.stepupdate(driverProfileId, 'VEHICLE_GALLERY');
     }
     return createDocumentVehicle;

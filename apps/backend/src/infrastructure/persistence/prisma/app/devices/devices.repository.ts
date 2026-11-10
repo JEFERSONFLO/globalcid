@@ -1,17 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { DeviceInfoDto } from 'src/aplication/dtos/app/devices/device-info.dto';
-import {
-  TokenFcmDto,
-  TokenFcmDtoWeb,
-} from 'src/aplication/dtos/devices/tokenFcmDto';
+import { TokenFcmDto, TokenFcmDtoWeb } from 'src/aplication/dtos/devices/tokenFcmDto';
 import { DevicesRepository } from 'src/domain/repositories/app/devices/devices.repository';
 import { prisma } from 'src/lib/prisma';
 import { accountValidUser } from 'src/utils/admin-utils';
 
 @Injectable()
 export class PrismaDevicesRepository implements DevicesRepository {
-
-
   async createFcmToken(data: TokenFcmDto, accountId: string): Promise<any> {
     try {
       const user = await prisma.user.findUnique({
@@ -22,14 +17,40 @@ export class PrismaDevicesRepository implements DevicesRepository {
         throw new Error(`Usuario no encontrado con account_id: ${accountId}`);
       }
 
-      const token = await prisma.fcmToken.create({
-        data: {
+      const existingToken = await prisma.fcmToken.findFirst({
+        where: { token: data.fcmToken },
+      });
+      let token;
+      if (existingToken) {
+        await prisma.fcmToken.updateMany({
+          where: { token: data.fcmToken },
+          data: {
+            userId: user.id,
+            platform: data.platform,
+            deviceBrand: data.deviceBrand,
+            deviceModel: data.deviceModel,
+          },
+        });
+        token = await prisma.fcmToken.findUnique({
+          where: { id: existingToken.id },
+        });
+      } else {
+        token = await prisma.fcmToken.create({
+          data: {
+            token: data.fcmToken,
+            platform: data.platform,
+            deviceBrand: data.deviceBrand,
+            deviceModel: data.deviceModel,
+            userId: user.id,
+          },
+        });
+      }
+      await prisma.session.updateMany({
+        where: {
           token: data.fcmToken,
-          platform: data.platform,
-          deviceBrand: data.deviceBrand,
-          deviceModel: data.deviceModel,
-          userId: user.id,
+          account_id: { not: accountId },
         },
+        data: { token: null },
       });
       await prisma.session.updateMany({
         where: {
@@ -48,10 +69,7 @@ export class PrismaDevicesRepository implements DevicesRepository {
     }
   }
 
-  async createFcmTokenweb(
-    data: TokenFcmDtoWeb,
-    accountId: string,
-  ): Promise<any> {
+  async createFcmTokenweb(data: TokenFcmDtoWeb, accountId: string): Promise<any> {
     try {
       const user = await prisma.user.findUnique({
         where: { account_id: accountId },
@@ -83,10 +101,8 @@ export class PrismaDevicesRepository implements DevicesRepository {
     const sessions = await prisma.session.findMany({
       where: {
         account_id: (await account).id,
-      }, orderBy: [
-        { is_active: 'desc' },
-        { created_at: 'desc' },
-      ],
+      },
+      orderBy: [{ is_active: 'desc' }, { created_at: 'desc' }],
       select: {
         id: true,
         created_at: true,
@@ -135,7 +151,4 @@ export class PrismaDevicesRepository implements DevicesRepository {
 
     return updateInfo;
   }
-
-
-
 }

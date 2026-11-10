@@ -1,9 +1,11 @@
 module.exports = function (api) {
   api.cache(true);
   return {
-    presets: ["babel-preset-expo"],
+    presets: [
+      ["babel-preset-expo", { expoUi: false }],
+    ],
     plugins: [
-      "react-native-reanimated/plugin"
+      "react-native-reanimated/plugin",
     ],
   };
 };

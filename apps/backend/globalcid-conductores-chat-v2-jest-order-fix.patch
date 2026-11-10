@@ -1,0 +1,27 @@
+diff --git a/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts b/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts
+index dc99611..c30cee4 100644
+--- a/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts
++++ b/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts
+@@ -1,17 +1,18 @@
+ import { ConflictException, ForbiddenException } from '@nestjs/common';
+ import { ContextType, ConversationType, ReservationStatus } from 'generated/prisma/client';
+-import { PrismaChatRepository } from './chat.repository';
+ 
+ const db = {
+   reservation: { findUnique: jest.fn() },
+   chat: { findFirst: jest.fn(), create: jest.fn() },
+ };
+ 
+-jest.mock('src/infrastructure/firebase/firebase.service', () => ({
+-  FirebaseService: jest.fn(),
++jest.doMock('src/infrastructure/firebase/firebase.service', () => ({
++  FirebaseService: class FirebaseService {},
+ }));
+ 
+-jest.mock('src/lib/prisma', () => ({ prisma: db }));
++jest.doMock('src/lib/prisma', () => ({ prisma: db }));
++
++const { PrismaChatRepository } = require('./chat.repository');
+ 
+ const acceptedReservation = {
+   id: 'reservation-1',

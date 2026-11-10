@@ -119,48 +119,48 @@ export function ComponentGrid<T extends GenericDocument>({
                     />
 
                     {/* Acciones */}
-                    <Box
-                        sx={{ p: 1, display: "flex", gap: 1, justifyContent: "center" }}
-                    >
-                        {renderActions ? (
-                            renderActions(doc)
-                        ) : (
-                            <>
-                                {(!doc.status || doc.status === "Pending") && (
-                                    <>
-                                        {onApprove && (
-                                            <Tooltip title="Aprobar">
-                                                <IconButton
-                                                    color="success"
-                                                    size="small"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        onApprove(doc);
-                                                    }}
-                                                >
-                                                    <CheckCircleIcon />
-                                                </IconButton>
-                                            </Tooltip>
-                                        )}
-                                        {onReject && (
-                                            <Tooltip title="Rechazar">
-                                                <IconButton
-                                                    color="error"
-                                                    size="small"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        onReject(doc);
-                                                    }}
-                                                >
-                                                    <CancelIcon />
-                                                </IconButton>
-                                            </Tooltip>
-                                        )}
-                                    </>
-                                )}
-                            </>
-                        )}
-                    </Box>
+                    {(renderActions || onApprove || onReject) && (
+                        <Box sx={{ p: 1, display: "flex", gap: 1, justifyContent: "center" }}>
+                            {renderActions ? (
+                                renderActions(doc)
+                            ) : (
+                                <>
+                                    {(!doc.status || doc.status === "Pending") && (
+                                        <>
+                                            {onApprove && (
+                                                <Tooltip title="Aprobar">
+                                                    <IconButton
+                                                        color="success"
+                                                        size="small"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            onApprove(doc);
+                                                        }}
+                                                    >
+                                                        <CheckCircleIcon />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            )}
+                                            {onReject && (
+                                                <Tooltip title="Rechazar">
+                                                    <IconButton
+                                                        color="error"
+                                                        size="small"
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            onReject(doc);
+                                                        }}
+                                                    >
+                                                        <CancelIcon />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            )}
+                                        </>
+                                    )}
+                                </>
+                            )}
+                        </Box>
+                    )}
                 </ImageListItem>
             ))}
         </ImageList>

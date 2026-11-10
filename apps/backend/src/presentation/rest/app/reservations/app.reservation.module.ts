@@ -8,11 +8,13 @@ import { PrismaValidacionesReservationRepository } from 'src/infrastructure/pers
 import { PresenceModule } from 'src/presentation/websocket/presence/presence.module';
 import { AppChatModule } from '../chat/app.chat.module';
 import { ReservationsController } from './reservations.controller';
+import { ReservationExpirationService } from 'src/aplication/use-cases/app/reservations/reservation-expiration.service';
 @Module({
     imports: [AppChatModule, FirebaseModule, PresenceModule],
     controllers: [ReservationsController],
     providers: [
         ReservationsUseCase,
+        ReservationExpirationService,
         PrismaReservationsRepository,
         PrismaNotificationRepository,
         PrismaValidacionesReservationRepository,

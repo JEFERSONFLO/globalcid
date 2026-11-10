@@ -2,6 +2,7 @@ import {
     Paper
 } from "@mui/material";
 import { useState } from "react";
+import { useAccess } from "../../../../hooks/useAccess";
 import { DriverActionsPanel } from "../components/DriverActionsPanel";
 import { DriverDialog } from "../components/DriverDialog";
 import { DriverSectionsPanel } from "../components/DriverSectionsPanel";
@@ -11,6 +12,8 @@ import type { Driver } from "../types/driver.type";
 import { formatDate } from "../utils/driverUtils";
 
 const DriverDetailPanel = ({ driver }: { driver: Driver }) => {
+    const { data: access } = useAccess();
+    const canReview = access?.permissions.some(({ key }) => key === "review_drivers") ?? false;
     const [openModal, setOpenModal] = useState(false);
     const [selectedImage, setSelectedImage] = useState("");
     const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
@@ -81,32 +84,38 @@ const DriverDetailPanel = ({ driver }: { driver: Driver }) => {
                 driverId={driver.id}
                 handleImageClick={handleImageClick}
                 formatDate={formatDate}
+                canReview={canReview}
             />
-            <DriverActionsPanel
-                status={driver.status}
-                onApproveAll={handleApproveClick}
-                onRejectAll={handleRejectClick}
-            />
+            {canReview && (
+                <DriverActionsPanel
+                    status={driver.status}
+                    onApproveAll={handleApproveClick}
+                    onRejectAll={handleRejectClick}
+                />
+            )}
             <ImageModal
                 open={openModal}
                 imageUrl={selectedImage}
                 onClose={handleCloseModal}
             />
 
-            <DriverDialog
-                type="reject"
-                open={rejectDialogOpen}
-                onClose={handleCancelReject}
-                onConfirm={handleConfirmReject}
-            />
-
-            <DriverDialog
-                type="approve"
-                open={approveDialogOpen}
-                onClose={handleCancelApprove}
-                onConfirm={handleConfirmApprove}
-                approveDialogData={approveDialogData}
-            />
+            {canReview && (
+                <>
+                    <DriverDialog
+                        type="reject"
+                        open={rejectDialogOpen}
+                        onClose={handleCancelReject}
+                        onConfirm={handleConfirmReject}
+                    />
+                    <DriverDialog
+                        type="approve"
+                        open={approveDialogOpen}
+                        onClose={handleCancelApprove}
+                        onConfirm={handleConfirmApprove}
+                        approveDialogData={approveDialogData}
+                    />
+                </>
+            )}
         </Paper>
     );
 };

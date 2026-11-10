@@ -25,6 +25,7 @@ export const VehicleCard = ({
     onImageClick,
     onApprovePhoto,
     onRejectPhoto,
+    canReview,
     formatDate,
     getStatusColor,
 }: {
@@ -32,6 +33,7 @@ export const VehicleCard = ({
     onImageClick: (url: string) => void;
     onApprovePhoto: (photoId: string) => void;
     onRejectPhoto: (photoId: string, photoType: string) => void;
+    canReview: boolean;
     formatDate: (date: string) => string;
     getStatusColor: (
         status: string
@@ -125,7 +127,7 @@ export const VehicleCard = ({
                                             >
                                                 <ZoomInIcon />
                                             </IconButton>
-                                            {(photo.status === "Pending" || !photo.status) && (
+                                            {canReview && (photo.status === "Pending" || !photo.status) && (
                                                 <Box sx={{ display: "flex", flexDirection: "column" }}>
                                                     <IconButton
                                                         color="success"

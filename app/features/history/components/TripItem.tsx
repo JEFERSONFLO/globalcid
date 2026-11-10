@@ -185,9 +185,9 @@ const TripItem = ({ item }: TripItemProps) => {
       {/* Información del viaje */}
       <View style={styles.tripFooter}>
         <View style={styles.costContainer}>
-          <Text style={styles.costLabel}>Créditos usados:</Text>
+          <Text style={styles.costLabel}>Tarifa:</Text>
           <Text style={styles.costValue}>
-            {item.totalCost || item.trip.creditsUsed || "0"}
+            S/ {Number(item.totalCost ?? item.trip.creditsUsed ?? 0).toFixed(2)}
           </Text>
         </View>
       </View>

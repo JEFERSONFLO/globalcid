@@ -135,6 +135,9 @@ const TripDetailsScreen = () => {
         reservation.passenger?.avatar ??
         "https://cdn-icons-png.flaticon.com/512/847/847969.png",
       phone: reservation.passenger?.account?.phone ?? "Sin número",
+      seats: reservation.seatsReserved,
+      fare: reservation.passengerTotal,
+      address: reservation.route?.origin ?? "",
       latitude: reservation.passenger?.latitude,
       longitude: reservation.passenger?.longitude,
       additionalInfo:

@@ -23,6 +23,7 @@ import type { SectionDriverState } from "../types/sections.types";
 
 interface Props {
     driver: Driver;
+    canReview: boolean;
     expanded: SectionDriverState;
     documentTab: number;
     toggleSection: (section: "faces" | "documents") => void;
@@ -33,6 +34,7 @@ interface Props {
 
 export const DriverDocumentsSection = ({
     driver,
+    canReview,
     expanded,
     documentTab,
     toggleSection,
@@ -185,8 +187,8 @@ export const DriverDocumentsSection = ({
                             key={face.id}
                             face={face}
                             onImageClick={handleImageClick}
-                            onApprove={handleApproveFace}
-                            onReject={faceReject.openDialog}
+                            onApprove={canReview ? handleApproveFace : undefined}
+                            onReject={canReview ? faceReject.openDialog : undefined}
                             formatDate={formatDate}
                             getStatusColor={getStatusColor}
                         />
@@ -213,8 +215,8 @@ export const DriverDocumentsSection = ({
                         <DocumentGrid
                             documents={documentsByType[documentTypes[documentTab].key]}
                             onImageClick={handleImageClick}
-                            onApprove={handleApproveDocument}
-                            onReject={docReject.openDialog}
+                            onApprove={canReview ? handleApproveDocument : undefined}
+                            onReject={canReview ? docReject.openDialog : undefined}
                             formatDate={formatDate}
                             getStatusColor={getStatusColor}
                         />
@@ -222,20 +224,24 @@ export const DriverDocumentsSection = ({
                 </Card>
             </Collapse>
 
-            <RejectDialog
-                open={faceReject.dialog.open}
-                onClose={faceReject.closeDialog}
-                onConfirm={handleRejectFace}
-                itemId={faceReject.dialog.id}
-                itemType={`Cara ${faceReject.dialog.type}`}
-            />
-            <RejectDialog
-                open={docReject.dialog.open}
-                onClose={docReject.closeDialog}
-                onConfirm={handleRejectDocument}
-                itemId={docReject.dialog.id}
-                itemType={`Documento ${docReject.dialog.type}`}
-            />
+            {canReview && (
+                <>
+                    <RejectDialog
+                        open={faceReject.dialog.open}
+                        onClose={faceReject.closeDialog}
+                        onConfirm={handleRejectFace}
+                        itemId={faceReject.dialog.id}
+                        itemType={`Cara ${faceReject.dialog.type}`}
+                    />
+                    <RejectDialog
+                        open={docReject.dialog.open}
+                        onClose={docReject.closeDialog}
+                        onConfirm={handleRejectDocument}
+                        itemId={docReject.dialog.id}
+                        itemType={`Documento ${docReject.dialog.type}`}
+                    />
+                </>
+            )}
         </Box>
     );
 };

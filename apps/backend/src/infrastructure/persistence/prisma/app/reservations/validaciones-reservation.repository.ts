@@ -249,15 +249,18 @@ export class PrismaValidacionesReservationRepository {
     }
 
 
-    async validateRouteAndDeductCredits(
+    async validateRouteAndCalculateCost(
         idRoute: string,
-        paidSeats: number,
-        userId: string
+        seatCount: number,
     ) {
         try {
             // Validar parámetros de entrada
-            if (!idRoute || !userId) {
-                throw new NotFoundException('ID de ruta o usuario no proporcionado.');
+            if (!idRoute) {
+                throw new NotFoundException('ID de ruta no proporcionado.');
+            }
+
+            if (seatCount <= 0) {
+                throw new ForbiddenException('El número de asientos debe ser mayor a cero.');
             }
 
 
@@ -281,28 +284,8 @@ export class PrismaValidacionesReservationRepository {
             }
 
             const costPerSeat = route.costPerSeat;
-            const totalCost = costPerSeat * paidSeats;
+            const totalCost = costPerSeat * seatCount;
 
-            // 2. Obtener y validar créditos del usuario
-            const userCredits = await prisma.credit.findUnique({
-                where: { userId },
-                select: { credits: true },
-            });
-
-            if (!userCredits) {
-                throw new NotFoundException(`No se encontraron créditos para el usuario ${userId}.`);
-            }
-
-            const currentCredits = userCredits.credits;
-
-            // 3. Validar saldo suficiente con mensaje claro
-            if (currentCredits < totalCost) {
-                throw new ForbiddenException(
-                    `El usuario no cuenta con saldo suficiente para realizar esta reservación. ` +
-                    `Saldo disponible: $${currentCredits}, Total requerido: $${totalCost}`
-                );
-            }
-            // 5. Retornar información de la ruta y costo
             return {
                 routeId: route.id,
                 costPerSeat: costPerSeat,

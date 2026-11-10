@@ -185,7 +185,7 @@ const DataTable = ({
                 >
                     <div className="flex items-center gap-4 text-sm">
                         <span style={{ color: theme.palette.text.secondary }}>
-                            Mostrando {(page - 1) * limit + 1} -{" "}
+                            Mostrando {meta.total === 0 ? 0 : (page - 1) * limit + 1} -{" "}
                             {Math.min(page * limit, meta.total)} de {meta.total}
                         </span>
                         <select

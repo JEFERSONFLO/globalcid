@@ -9,6 +9,8 @@ interface ChatItemProps {
   lastMessage: string;
   time: string;
   unread: number;
+  lastMessageIsMine?: boolean;
+  lastMessageRead?: boolean;
   avatar: string;
   online?: "online" | "offline";
   userId?: string;
@@ -22,6 +24,8 @@ const ChatItem: React.FC<ChatItemProps> = ({
   lastMessage,
   time,
   unread,
+  lastMessageIsMine,
+  lastMessageRead,
   avatar,
   online,
   onPress,
@@ -41,11 +45,14 @@ const ChatItem: React.FC<ChatItemProps> = ({
     }, 1000); // ajusta el tiempo según necesites
   };
 
-  const formattedTime = new Date(time).toLocaleTimeString([], {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
+  const messageDate = new Date(time);
+  const formattedTime = Number.isNaN(messageDate.getTime())
+    ? ""
+    : messageDate.toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
 
   return (
     <TouchableOpacity style={styles.chatItem} onPress={handlePress}>
@@ -54,10 +61,21 @@ const ChatItem: React.FC<ChatItemProps> = ({
         <View
           style={[
             styles.onlineIndicator,
-            { backgroundColor: online === "online" ? colors.success : colors.gray },
+            {
+              backgroundColor:
+                online === "online" ? colors.success : colors.gray,
+            },
           ]}
         />
-        <Text style={{ position: "absolute", bottom: -2, right: -2, fontSize: 10, color: colors.white }}>
+        <Text
+          style={{
+            position: "absolute",
+            bottom: -2,
+            right: -2,
+            fontSize: 10,
+            color: colors.white,
+          }}
+        >
           {online === "online" ? "En línea" : "Desconectado"}
         </Text>
       </View>
@@ -77,6 +95,16 @@ const ChatItem: React.FC<ChatItemProps> = ({
             <View style={styles.unreadBadge}>
               <Text style={styles.unreadText}>{unread}</Text>
             </View>
+          )}
+          {lastMessageIsMine && (
+            <Text
+              style={[
+                styles.readStatus,
+                lastMessageRead && styles.readStatusConfirmed,
+              ]}
+            >
+              {lastMessageRead ? "✓✓" : "✓"}
+            </Text>
           )}
         </View>
         <Text style={styles.position}>{position}</Text>
@@ -161,6 +189,14 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "bold",
     paddingHorizontal: 6,
+  },
+  readStatus: {
+    color: colors.muted,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  readStatusConfirmed: {
+    color: colors.primary,
   },
   position: {
     fontSize: 12,

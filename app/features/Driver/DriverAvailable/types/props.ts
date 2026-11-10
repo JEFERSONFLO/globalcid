@@ -19,6 +19,7 @@ export type Driver = {
   photoUrl: string;
   createdAt: string;
   totalAvailableSeats: number;
+  farePerSeat: number | null;
   owner: Owner;
   lastConnection: string;
 };

@@ -13,12 +13,14 @@ interface DriverSectionsPanelProps {
   driverId: string;
   handleImageClick: (imgSrc: string) => void;
   formatDate: (dateString: string) => string;
+  canReview: boolean;
 }
 
 export const DriverSectionsPanel = ({
   driverId,
   handleImageClick,
   formatDate,
+  canReview,
 }: DriverSectionsPanelProps) => {
   const [sections, setSections] = useState<SectionDriverState>({
     faces: false,
@@ -73,6 +75,7 @@ export const DriverSectionsPanel = ({
         handleDocumentTabChange={handleDocumentTabChange}
         handleImageClick={handleImageClick}
         formatDate={formatDate}
+        canReview={canReview}
       />
 
       <DriverVehiclesSection
@@ -81,6 +84,7 @@ export const DriverSectionsPanel = ({
         toggleSection={toggleSection}
         handleImageClick={handleImageClick}
         formatDate={formatDate}
+        canReview={canReview}
       />
     </>
   );

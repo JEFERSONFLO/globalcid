@@ -147,7 +147,7 @@ export class PrismaBusesAvailableRepository {
             where: {
                 id: routeId,
                 active: true,
-                OR: [{ tripMode: 'RESERVED' }, { allowBoth: true }],
+                OR: [{ tripMode: 'RESERVED' }, { tripMode: 'BOTH' }, { allowBoth: true }],
             },
             select: { id: true },
         });

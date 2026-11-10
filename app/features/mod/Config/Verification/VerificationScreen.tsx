@@ -1,471 +1,234 @@
 import Header from "@/components/Header";
+import { api } from "@/services/axiosInstance";
 import { colors } from "@/theme/colors";
-import React from "react";
+import * as ImagePicker from "expo-image-picker";
+import { useFocusEffect } from "expo-router";
+import React, { useCallback, useState } from "react";
 import {
-    ActivityIndicator,
-    FlatList,
-    Image,
-    ScrollView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Alert,
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import { useDriverMe } from "../VehicleInfo/hooks/useDriverMe";
-import { Photos, Vehicles } from "../VehicleInfo/services/drive.service";
+import { ReviewItem, ReviewStatus, Vehicles } from "../VehicleInfo/types/types.vehicle";
 
-type VerificationStatus = "approved" | "rejected" | "pending";
+type Category = "face" | "document" | "photo";
+type VerificationItem = ReviewItem & {
+  url?: string | null;
+  number?: string | null;
+};
 
-interface VerifiedPhoto extends Photos {
-    status: VerificationStatus;
-    adminComment?: string;
-}
+const faceNames: Record<string, string> = {
+  FRONTAL: "Rostro frontal", IZQUIERDA: "Rostro izquierdo", DERECHA: "Rostro derecho",
+};
+const documentNames: Record<string, string> = {
+  SOAT: "SOAT", LICENSE: "Licencia de conducir",
+  PROPERTY_CARD: "Tarjeta de propiedad", TECHNICAL_REVIEW: "Revisión técnica",
+};
+const photoNames: Record<string, string> = {
+  FRONT: "Vista frontal", BACK: "Vista trasera", LEFT_SIDE: "Lateral izquierdo",
+  RIGHT_SIDE: "Lateral derecho", DASHBOARD: "Tablero", FRONT_SEATS: "Asientos delanteros",
+  REAR_SEATS: "Asientos traseros", LICENSE_PLATE: "Placa",
+};
+
+const statusLabels: Record<ReviewStatus, string> = {
+  Approved: "Aprobado", Rejected: "Rechazado", Pending: "En revisión",
+};
 
 export default function VerificationScreen() {
-    const { data: driverData, isLoading, error } = useDriverMe();
+  const { data, isLoading, error, refetch } = useDriverMe();
+  const [uploading, setUploading] = useState<string | null>(null);
+  const [imageErrors, setImageErrors] = useState<Record<string, boolean>>({});
 
-    // ✅ Todas las fotos salen aprobadas
-    const getVerifiedPhotos = (vehicle: Vehicles): VerifiedPhoto[] => {
-        if (!vehicle.photos || vehicle.photos.length === 0) return [];
+  // Recuperar estados y URLs temporales al regresar a la pantalla.
+  useFocusEffect(useCallback(() => { void refetch(); }, [refetch]));
 
-        return vehicle.photos.map((photo) => ({
-            ...photo,
-            status: "approved",
-            adminComment: undefined,
-        }));
-    };
+  const profile = data?.driverProfile;
 
-    const getMainVehicle = (): Vehicles | null => {
-        if (!driverData?.driverProfile?.vehicles?.length) return null;
-        return driverData.driverProfile.vehicles[0];
-    };
+  const uploadCorrection = async (
+    category: Category,
+    item: VerificationItem,
+    vehicle?: Vehicles,
+    source: "camera" | "gallery" = "gallery",
+  ) => {
+    if (item.status !== "Rejected") return;
+    try {
+      const permission = source === "camera"
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        Alert.alert("Permiso necesario", source === "camera"
+          ? "Permite acceder a la cámara para tomar la fotografía."
+          : "Permite acceder a tus fotografías para reenviar el documento.");
+        return;
+      }
+      const pickerOptions: ImagePicker.ImagePickerOptions = {
+        mediaTypes: ["images"],
+        quality: 0.85,
+      };
+      const result = source === "camera"
+        ? await ImagePicker.launchCameraAsync(pickerOptions)
+        : await ImagePicker.launchImageLibraryAsync(pickerOptions);
+      if (result.canceled || !result.assets[0]) return;
 
-    const vehicle = getMainVehicle();
-    const verifiedPhotos = vehicle ? getVerifiedPhotos(vehicle) : [];
+      const asset = result.assets[0];
+      const form = new FormData();
+      form.append("type", item.type);
+      const field = category === "face" ? "faceurl" : category === "document" ? "documenturl" : "phofile";
+      if (vehicle) form.append("vehicleId", vehicle.id);
+      form.append(field, {
+        uri: asset.uri,
+        name: asset.fileName || `correccion-${Date.now()}.jpg`,
+        type: asset.mimeType || "image/jpeg",
+      } as unknown as Blob);
+      const endpoint = category === "face"
+        ? "/register-driver-account-guard/photos/face/user"
+        : category === "document"
+          ? "/register-driver-account-guard/upload/document/vehicle"
+          : "/register-driver-account-guard/addGalleryPhotos";
 
-    const getStatusColor = (status: VerificationStatus) => {
-        switch (status) {
-            case "approved":
-                return colors.success;
-            case "rejected":
-                return colors.error;
-            case "pending":
-                return colors.warning;
-            default:
-                return colors.muted;
-        }
-    };
-
-    const getStatusText = (status: VerificationStatus) => {
-        switch (status) {
-            case "approved":
-                return "Aprobado";
-            case "rejected":
-                return "Rechazado";
-            case "pending":
-                return "Pendiente";
-            default:
-                return "Desconocido";
-        }
-    };
-
-    const renderPhotoItem = ({ item }: { item: VerifiedPhoto }) => (
-        <View style={styles.photoCard}>
-            <Image
-                source={{ uri: item.url }}
-                style={styles.photoItem}
-                resizeMode="cover"
-            />
-            <View
-                style={[
-                    styles.statusBadge,
-                    { backgroundColor: getStatusColor(item.status) },
-                ]}
-            >
-                <Text style={styles.statusText}>{getStatusText(item.status)}</Text>
-            </View>
-            {item.status === "rejected" && item.adminComment && (
-                <View style={styles.commentContainer}>
-                    <Text style={styles.commentLabel}>Comentario del administrador:</Text>
-                    <Text style={styles.commentText}>{item.adminComment}</Text>
-                </View>
-            )}
-        </View>
-    );
-
-    const isAllApproved =
-        verifiedPhotos.length > 0 &&
-        verifiedPhotos.every((photo) => photo.status === "approved");
-    const hasRejected = verifiedPhotos.some(
-        (photo) => photo.status === "rejected"
-    );
-    const hasPending = verifiedPhotos.some((photo) => photo.status === "pending");
-
-    if (isLoading) {
-        return (
-            <View style={styles.container}>
-                <Header title="Verificación de identidad" white={true} />
-                <View style={styles.loadingContainer}>
-                    <ActivityIndicator size="large" color={colors.primary} />
-                    <Text style={styles.loadingText}>
-                        Cargando estado de verificación...
-                    </Text>
-                </View>
-            </View>
-        );
+      setUploading(item.id);
+      await api.post(endpoint, form, { headers: { "Content-Type": "multipart/form-data" } });
+      await refetch();
+      Alert.alert("Enviado", "Tu corrección se envió para una nueva revisión.");
+    } catch (err: unknown) {
+      const response = err as { response?: { data?: { message?: string | string[] } } };
+      const message = response.response?.data?.message;
+      Alert.alert("No se pudo reenviar", Array.isArray(message) ? message.join(". ") : message || "Inténtalo nuevamente.");
+    } finally {
+      setUploading(null);
     }
+  };
 
-    if (error) {
-        return (
-            <View style={styles.container}>
-                <Header title="Verificación de identidad" white={true} />
-                <View style={styles.errorContainer}>
-                    <Text style={styles.errorText}>
-                        Error al cargar la información de verificación
-                    </Text>
-                </View>
-            </View>
-        );
-    }
+  const chooseCorrection = (
+    category: Category,
+    item: VerificationItem,
+    vehicle?: Vehicles,
+  ) => {
+    Alert.alert("Corregir fotografía", "¿Cómo quieres obtener la nueva imagen?", [
+      { text: "Tomar foto", onPress: () => void uploadCorrection(category, item, vehicle, "camera") },
+      { text: "Elegir de galería", onPress: () => void uploadCorrection(category, item, vehicle, "gallery") },
+      { text: "Cancelar", style: "cancel" },
+    ]);
+  };
 
-    if (!vehicle) {
-        return (
-            <View style={styles.container}>
-                <Header title="Verificación de identidad" white={true} />
-                <View style={styles.errorContainer}>
-                    <Text style={styles.errorText}>
-                        No se encontró información del vehículo
-                    </Text>
-                </View>
-            </View>
-        );
-    }
-
+  const renderGroup = (
+    title: string,
+    category: Category,
+    names: Record<string, string>,
+    items: VerificationItem[],
+    vehicle?: Vehicles,
+  ) => {
+    // Un único documento vigente por tipo. Los registros históricos más recientes
+    // prevalecen cuando existen duplicados anteriores al flujo de correcciones.
+    const byType = new Map(items.map(item => [item.type, item]));
     return (
-        <View style={styles.container}>
-            <Header title="Verificación de identidad" white={true} />
-
-            <ScrollView style={styles.scrollContainer}>
-                {/* Estado general de verificación */}
-                <View style={styles.verificationStatus}>
-                    <Text style={styles.statusTitle}>Estado de Verificación</Text>
-
-                    {isAllApproved ? (
-                        <View style={[styles.statusMessage, styles.successMessage]}>
-                            <Text style={styles.successText}>
-                                ✅ Todo validado correctamente
-                            </Text>
-                            <Text style={styles.statusSubtext}>
-                                Todas las fotos han sido aprobadas por el administrador
-                            </Text>
-                        </View>
-                    ) : hasRejected ? (
-                        <View style={[styles.statusMessage, styles.errorMessage]}>
-                            <Text style={styles.errorText}>❌ Verificación rechazada</Text>
-                            <Text style={styles.statusSubtext}>
-                                Algunas fotos necesitan corrección
-                            </Text>
-                        </View>
-                    ) : hasPending ? (
-                        <View style={[styles.statusMessage, styles.warningMessage]}>
-                            <Text style={styles.warningText}>⏳ Verificación en proceso</Text>
-                            <Text style={styles.statusSubtext}>
-                                Tus fotos están siendo revisadas
-                            </Text>
-                        </View>
-                    ) : (
-                        <View style={[styles.statusMessage, styles.infoMessage]}>
-                            <Text style={styles.infoText}>ℹ️ Sin fotos para verificar</Text>
-                            <Text style={styles.statusSubtext}>
-                                No hay fotos cargadas para verificar
-                            </Text>
-                        </View>
-                    )}
-                </View>
-
-                {/* Información del vehículo */}
-                <View style={styles.infoSection}>
-                    <Text style={styles.sectionTitle}>Información del Vehículo</Text>
-
-                    <View style={styles.infoRow}>
-                        <Text style={styles.label}>Vehículo:</Text>
-                        <Text style={styles.value}>
-                            {vehicle.brand} {vehicle.model} {vehicle.year}
-                        </Text>
-                    </View>
-
-                    <View style={styles.infoRow}>
-                        <Text style={styles.label}>Placa:</Text>
-                        <Text style={styles.value}>{vehicle.plate}</Text>
-                    </View>
-
-                    <View style={styles.infoRow}>
-                        <Text style={styles.label}>Color:</Text>
-                        <Text style={styles.value}>{vehicle.color}</Text>
-                    </View>
-                </View>
-
-                {/* Fotos y su estado de verificación */}
-                <View style={styles.photosSection}>
-                    <Text style={styles.sectionTitle}>Fotos del Vehículo</Text>
-
-                    {verifiedPhotos.length > 0 ? (
-                        <FlatList
-                            data={verifiedPhotos}
-                            renderItem={renderPhotoItem}
-                            keyExtractor={(item) => item.id}
-                            scrollEnabled={false}
-                            contentContainerStyle={styles.photosList}
-                        />
-                    ) : (
-                        <View style={styles.noPhotosContainer}>
-                            <Text style={styles.noPhotosText}>
-                                No hay fotos cargadas para verificar
-                            </Text>
-                        </View>
-                    )}
-                </View>
-
-                {/* Instrucciones */}
-                {hasRejected && (
-                    <View style={styles.instructionsSection}>
-                        <Text style={styles.instructionsTitle}>📝 Próximos pasos</Text>
-                        <Text style={styles.instructionsText}>
-                            • Revisa los comentarios del administrador en las fotos rechazadas
-                            {"\n"}• Toma nuevas fotos que cumplan con los requisitos{"\n"}•
-                            Sube las fotos corregidas para una nueva verificación
-                        </Text>
-                    </View>
-                )}
-            </ScrollView>
-        </View>
+      <View style={styles.section} key={`${category}-${vehicle?.id || "driver"}`}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        {Object.entries(names).map(([type, label]) => {
+          const item = byType.get(type);
+          const state = item?.status;
+          const uri = item?.url;
+          const key = `${category}-${vehicle?.id || "driver"}-${type}`;
+          return (
+            <View style={styles.item} key={key}>
+              <Text style={styles.itemTitle}>{label}</Text>
+              {uri && !imageErrors[uri] ? (
+                <Image
+                  source={{ uri }}
+                  style={styles.photo}
+                  resizeMode="contain"
+                  onError={() => setImageErrors(prev => ({ ...prev, [uri]: true }))}
+                />
+              ) : (
+                <Text style={styles.missingPhoto}>
+                  {uri ? "No se pudo cargar la imagen. Vuelve a entrar para actualizarla." : "Sin imagen enviada"}
+                </Text>
+              )}
+              <Text style={[styles.status, {
+                color: state === "Approved" ? colors.success : state === "Rejected" ? colors.error : colors.warning,
+              }]}>
+                {state ? statusLabels[state] || "Sin revisar" : "Faltante"}
+              </Text>
+              {item?.rejectionReason ? (
+                <Text style={styles.reason}>Observación: {item.rejectionReason}</Text>
+              ) : null}
+              {item?.status === "Rejected" ? (
+                <TouchableOpacity
+                  style={[styles.button, uploading !== null && styles.disabled]}
+                  disabled={uploading !== null}
+                  onPress={() => chooseCorrection(category, item, vehicle)}
+                >
+                  {uploading === item.id ? <ActivityIndicator color={colors.white} /> : (
+                    <Text style={styles.buttonText}>Corregir y reenviar</Text>
+                  )}
+                </TouchableOpacity>
+              ) : null}
+            </View>
+          );
+        })}
+      </View>
     );
+  };
+
+  return (
+    <View style={styles.container}>
+      <Header title="Verificación de identidad" white={true} />
+      {isLoading && !data ? (
+        <ActivityIndicator style={styles.center} size="large" color={colors.primary} />
+      ) : error || !profile ? (
+        <View style={styles.center}>
+          <Text>No se pudo cargar la verificación del conductor.</Text>
+          <TouchableOpacity onPress={() => void refetch()} style={styles.button}>
+            <Text style={styles.buttonText}>Reintentar</Text>
+          </TouchableOpacity>
+        </View>
+      ) : (
+        <ScrollView contentContainerStyle={styles.content}>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Estado general</Text>
+            <Text style={styles.status}>{statusLabels[profile.status as ReviewStatus] || profile.status}</Text>
+            {profile.rejectionReason ? <Text style={styles.reason}>{profile.rejectionReason}</Text> : null}
+            <Text style={styles.note}>Solo los elementos rechazados pueden reenviarse para revisión.</Text>
+          </View>
+          {renderGroup("Identidad del conductor", "face", faceNames, profile.faces || [])}
+          {(profile.vehicles || []).map(vehicle => (
+            <View key={vehicle.id}>
+              <Text style={styles.vehicleTitle}>{vehicle.brand} {vehicle.model} · {vehicle.plate || "Sin placa"}</Text>
+              {renderGroup("Documentos del vehículo", "document", documentNames,
+                (vehicle.documents || []).map(item => ({ ...item, url: item.fileUrl })), vehicle)}
+              {renderGroup("Fotos del vehículo", "photo", photoNames, vehicle.photos || [], vehicle)}
+            </View>
+          ))}
+          {!(profile.vehicles || []).length ? (
+            <Text style={styles.note}>No hay vehículos registrados.</Text>
+          ) : null}
+        </ScrollView>
+      )}
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: colors.background,
-    },
-    scrollContainer: {
-        flex: 1,
-    },
-    loadingContainer: {
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 20,
-    },
-    loadingText: {
-        marginTop: 12,
-        fontSize: 16,
-        color: colors.muted,
-        textAlign: "center",
-    },
-    errorContainer: {
-        flex: 1,
-        justifyContent: "center",
-        alignItems: "center",
-        padding: 20,
-    },
-    verificationStatus: {
-        backgroundColor: colors.cardBackground,
-        margin: 16,
-        padding: 20,
-        borderRadius: 12,
-        shadowColor: colors.black,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 3.84,
-        elevation: 5,
-    },
-    statusTitle: {
-        fontSize: 18,
-        fontWeight: "bold",
-        color: colors.text,
-        marginBottom: 16,
-        textAlign: "center",
-    },
-    statusMessage: {
-        padding: 16,
-        borderRadius: 8,
-        alignItems: "center",
-    },
-    successMessage: {
-        backgroundColor: colors.driverLight,
-        borderLeftWidth: 4,
-        borderLeftColor: colors.success,
-    },
-    errorMessage: {
-        backgroundColor: colors.clientLight,
-        borderLeftWidth: 4,
-        borderLeftColor: colors.error,
-    },
-    warningMessage: {
-        backgroundColor: colors.lightPurple,
-        borderLeftWidth: 4,
-        borderLeftColor: colors.warning,
-    },
-    infoMessage: {
-        backgroundColor: colors.lightGray,
-        borderLeftWidth: 4,
-        borderLeftColor: colors.info,
-    },
-    successText: {
-        fontSize: 16,
-        fontWeight: "bold",
-        color: colors.success,
-        textAlign: "center",
-    },
-    errorText: {
-        fontSize: 16,
-        fontWeight: "bold",
-        color: colors.error,
-        textAlign: "center",
-    },
-    warningText: {
-        fontSize: 16,
-        fontWeight: "bold",
-        color: colors.warning,
-        textAlign: "center",
-    },
-    infoText: {
-        fontSize: 16,
-        fontWeight: "bold",
-        color: colors.info,
-        textAlign: "center",
-    },
-    statusSubtext: {
-        fontSize: 14,
-        color: colors.muted,
-        textAlign: "center",
-        marginTop: 4,
-    },
-    infoSection: {
-        backgroundColor: colors.cardBackground,
-        margin: 16,
-        padding: 20,
-        borderRadius: 12,
-        shadowColor: colors.black,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 3.84,
-        elevation: 5,
-    },
-    photosSection: {
-        backgroundColor: colors.cardBackground,
-        margin: 16,
-        padding: 20,
-        borderRadius: 12,
-        shadowColor: colors.black,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 3.84,
-        elevation: 5,
-    },
-    sectionTitle: {
-        fontSize: 18,
-        fontWeight: "bold",
-        color: colors.text,
-        marginBottom: 16,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.border,
-        paddingBottom: 8,
-    },
-    infoRow: {
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        paddingVertical: 12,
-        borderBottomWidth: 1,
-        borderBottomColor: colors.lightGray,
-    },
-    label: {
-        fontSize: 16,
-        color: colors.muted,
-        fontWeight: "500",
-    },
-    value: {
-        fontSize: 16,
-        color: colors.text,
-        fontWeight: "600",
-    },
-    photosList: {
-        paddingVertical: 10,
-    },
-    photoCard: {
-        marginBottom: 16,
-        borderRadius: 8,
-        backgroundColor: colors.lightGray,
-        overflow: "hidden",
-    },
-    photoItem: {
-        width: "100%",
-        height: 200,
-        borderRadius: 8,
-    },
-    statusBadge: {
-        position: "absolute",
-        top: 8,
-        right: 8,
-        paddingHorizontal: 8,
-        paddingVertical: 4,
-        borderRadius: 4,
-    },
-    statusText: {
-        fontSize: 12,
-        fontWeight: "bold",
-        color: colors.white,
-    },
-    commentContainer: {
-        padding: 12,
-        backgroundColor: colors.white,
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
-    },
-    commentLabel: {
-        fontSize: 12,
-        fontWeight: "bold",
-        color: colors.error,
-        marginBottom: 4,
-    },
-    commentText: {
-        fontSize: 12,
-        color: colors.text,
-        fontStyle: "italic",
-    },
-    noPhotosContainer: {
-        padding: 40,
-        alignItems: "center",
-        justifyContent: "center",
-        backgroundColor: colors.lightGray,
-        borderRadius: 8,
-    },
-    noPhotosText: {
-        fontSize: 16,
-        color: colors.muted,
-        textAlign: "center",
-        fontStyle: "italic",
-    },
-    instructionsSection: {
-        backgroundColor: colors.cardBackground,
-        margin: 16,
-        padding: 20,
-        borderRadius: 12,
-        shadowColor: colors.black,
-        shadowOffset: { width: 0, height: 2 },
-        shadowOpacity: 0.1,
-        shadowRadius: 3.84,
-        elevation: 5,
-    },
-    instructionsTitle: {
-        fontSize: 16,
-        fontWeight: "bold",
-        color: colors.text,
-        marginBottom: 8,
-    },
-    instructionsText: {
-        fontSize: 14,
-        color: colors.muted,
-        lineHeight: 20,
-    },
+  container: { flex: 1, backgroundColor: colors.background },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
+  content: { padding: 16, paddingBottom: 42 },
+  section: { backgroundColor: colors.white, borderRadius: 12, padding: 16, marginBottom: 16 },
+  sectionTitle: { fontSize: 17, fontWeight: "700", color: colors.text, marginBottom: 14 },
+  vehicleTitle: { fontSize: 17, fontWeight: "700", color: colors.primary, marginBottom: 12 },
+  item: { borderTopWidth: 1, borderTopColor: colors.border, paddingVertical: 12 },
+  itemTitle: { fontSize: 15, fontWeight: "600", color: colors.text, marginBottom: 8 },
+  photo: { width: "100%", height: 165, backgroundColor: colors.background, borderRadius: 8 },
+  missingPhoto: { color: colors.muted, marginBottom: 8 },
+  status: { fontSize: 14, fontWeight: "700", marginTop: 8, color: colors.primary },
+  reason: { color: colors.error, marginTop: 8, fontSize: 14 },
+  note: { color: colors.muted, fontSize: 13, marginTop: 8 },
+  button: { backgroundColor: colors.primary, padding: 12, borderRadius: 8, alignItems: "center", marginTop: 12 },
+  buttonText: { color: colors.white, fontWeight: "700" },
+  disabled: { opacity: 0.6 },
 });

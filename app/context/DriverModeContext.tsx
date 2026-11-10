@@ -4,6 +4,8 @@ import React, {
   useContext,
   useState,
   useEffect,
+  useCallback,
+  useRef,
 } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
@@ -24,21 +26,23 @@ export const DriverModeProvider: React.FC<DriverModeProviderProps> = ({
   children,
 }) => {
   const [isDriverMode, setIsDriverModeState] = useState(false);
+  const modeSetManually = useRef(false);
 
   // Cargar el modo conductor al iniciar la app
   useEffect(() => {
     const loadMode = async () => {
       const value = await AsyncStorage.getItem("isDriverMode");
-      if (value === "true") setIsDriverModeState(true);
+      if (!modeSetManually.current && value === "true") setIsDriverModeState(true);
     };
     loadMode();
   }, []);
 
   // Función que cambia el estado y lo guarda
-  const setIsDriverMode = async (value: boolean) => {
+  const setIsDriverMode = useCallback(async (value: boolean) => {
+    modeSetManually.current = true;
     setIsDriverModeState(value);
     await AsyncStorage.setItem("isDriverMode", value ? "true" : "false");
-  };
+  }, []);
 
   return (
     <DriverModeContext.Provider value={{ isDriverMode, setIsDriverMode }}>

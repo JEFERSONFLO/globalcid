@@ -1,0 +1,15 @@
+diff --git a/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts b/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts
+index 5bc5eb0..a7c1f2d 100644
+--- a/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts
++++ b/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts
+@@ -7,6 +7,10 @@ const db = {
+   chat: { findFirst: jest.fn(), create: jest.fn() },
+ };
+ 
++jest.mock('src/infrastructure/firebase/firebase.service', () => ({
++  FirebaseService: jest.fn(),
++}));
++
+ jest.mock('src/lib/prisma', () => ({ prisma: db }));
+ 
+ const acceptedReservation = {

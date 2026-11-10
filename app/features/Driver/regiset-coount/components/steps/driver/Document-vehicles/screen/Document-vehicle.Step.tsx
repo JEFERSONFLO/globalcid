@@ -10,7 +10,6 @@ import {
   TouchableOpacity,
 } from "react-native";
 import DocumentCard from "../components/DocumentCard";
-import DocumentNumberModal from "../components/DocumentNumberModal";
 import Header from "../components/Header";
 import InfoBox from "../components/InfoBox";
 import Progress from "../components/Progress";
@@ -36,12 +35,8 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
   const [selectedDocument, setSelectedDocument] = useState<DocumentType | null>(
     null
   );
-  const [currentDocNumber, setCurrentDocNumber] = useState("");
-  const [currentValidFrom, setCurrentValidFrom] = useState("");
-  const [currentValidUntil, setCurrentValidUntil] = useState("");
   const [showCameraOptions, setShowCameraOptions] = useState(false);
-  const [showNumberModal, setShowNumberModal] = useState(false);
-  const { registerDocument, loading } = useDocumentVehicle();
+  const { registerDocument } = useDocumentVehicle();
 
   const documentTypes: DocumentConfig[] = [
     {
@@ -49,28 +44,24 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
       title: "SOAT",
       description: "Seguro Obligatorio de Accidentes de Tránsito",
       icon: "document-text",
-      placeholder: "Número de póliza SOAT",
     },
     {
       type: "LICENSE" as DocumentType,
       title: "Licencia de Conducir",
       description: "Licencia de conducir vigente",
       icon: "card",
-      placeholder: "Número de licencia",
     },
     {
       type: "PROPERTY_CARD" as DocumentType,
       title: "Tarjeta de Propiedad",
       description: "Documento que acredita la propiedad del vehículo",
       icon: "business",
-      placeholder: "Número de tarjeta",
     },
     {
       type: "TECHNICAL_REVIEW" as DocumentType,
       title: "Revisión Técnica",
       description: "Certificado de revisión técnica vigente",
       icon: "checkmark-circle",
-      placeholder: "Número de certificado",
     },
   ];
 
@@ -92,19 +83,12 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
 
   const handleImageSelection = (uri: string) => {
     if (!selectedDocument) return;
-    setUploading(selectedDocument);
-
-    setTimeout(() => {
-      const newDoc: DocumentData = {
-        type: selectedDocument,
-        uri,
-        name: `${selectedDocument}_${Date.now()}.jpg`,
-        documentNumber: "",
-      };
-      setDocuments((prev) => ({ ...prev, [selectedDocument]: newDoc }));
-      setUploading(null);
-      setShowNumberModal(true);
-    }, 1000);
+    const newDoc: DocumentData = {
+      type: selectedDocument,
+      uri,
+      name: `${selectedDocument}_${Date.now()}.jpg`,
+    };
+    setDocuments((prev) => ({ ...prev, [selectedDocument]: newDoc }));
   };
 
   const takePhoto = async () => {
@@ -132,15 +116,6 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
     setShowCameraOptions(true);
   };
 
-  const openNumberModal = (docType: DocumentType) => {
-    setSelectedDocument(docType);
-    const doc = documents[docType];
-    setCurrentDocNumber(doc?.documentNumber || "");
-    setCurrentValidFrom(doc?.validFrom || "");
-    setCurrentValidUntil(doc?.validUntil || "");
-    setShowNumberModal(true);
-  };
-
   const removeDocument = (docType: DocumentType) => {
     Alert.alert(
       "Eliminar documento",
@@ -157,16 +132,13 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
   };
 
   const allComplete = Object.values(documents).every(
-    (d) => !!(d && d.documentNumber.trim() && d.validFrom && d.validUntil)
+    (d) => !!d?.uri
   );
 
   const uploadSingleDocument = async (doc: DocumentData) => {
     setUploading(doc.type);
     try {
       const formData = new FormData();
-      formData.append("number", doc.documentNumber);
-      formData.append("validFrom", doc.validFrom || "");
-      formData.append("validUntil", doc.validUntil || "");
       formData.append("type", doc.type);
       formData.append("documenturl", {
         uri: doc.uri,
@@ -199,7 +171,7 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
         if (!doc) continue;
         try {
           await uploadSingleDocument(doc);
-        } catch (e: any) {
+        } catch {
           Alert.alert(
             "Error",
             `Error al subir ${doc.type}. Intenta nuevamente.`
@@ -217,15 +189,8 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
 
 
   const completedCount = Object.values(documents).filter(
-    (d) => d && d.documentNumber.trim()
+    (d) => !!d?.uri
   ).length;
-
-  const currentPlaceholder =
-    selectedDocument &&
-    documentTypes.find((d) => d.type === selectedDocument)?.placeholder;
-  const currentTitle =
-    selectedDocument &&
-    documentTypes.find((d) => d.type === selectedDocument)?.title;
 
   return (
     <KeyboardAvoidingView style={styles.container}>
@@ -240,7 +205,6 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
           document={documents[doc.type] ?? null}
           isUploading={uploading === doc.type}
           onUpload={() => openDocumentOptions(doc.type)}
-          onEditNumber={() => openNumberModal(doc.type)}
           onRemove={() => removeDocument(doc.type)}
         />
       ))}
@@ -281,32 +245,6 @@ const DocumentVehicleStep = ({ onComplete }: Props) => {
         ]}
       />
 
-      <DocumentNumberModal
-        visible={showNumberModal}
-        onClose={() => setShowNumberModal(false)}
-        onSave={(num, from, until) => {
-          if (selectedDocument) {
-            setDocuments((prev) => ({
-              ...prev,
-              [selectedDocument]: {
-                ...prev[selectedDocument]!,
-                documentNumber: num,
-                validFrom: from,
-                validUntil: until,
-              },
-            }));
-          }
-          setShowNumberModal(false);
-        }}
-        placeholder={currentPlaceholder || ""}
-        title={currentTitle || "Documento"}
-        documentNumber={currentDocNumber}
-        validFrom={currentValidFrom}
-        validUntil={currentValidUntil}
-        setDocumentNumber={setCurrentDocNumber}
-        setValidFrom={setCurrentValidFrom}
-        setValidUntil={setCurrentValidUntil}
-      />
     </KeyboardAvoidingView>
   );
 };

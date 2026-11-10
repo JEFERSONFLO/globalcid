@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  NotFoundException,
   Injectable
 } from '@nestjs/common';
 import {
@@ -216,6 +217,12 @@ export class PrismaDriverRepository implements DriverRepository {
               currentScore: true,
             },
           },
+          trips: {
+            where: { status: 'Available' },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: { agreedPrice: true },
+          },
           vehicles: {
             select: {
               id: true,
@@ -261,6 +268,8 @@ export class PrismaDriverRepository implements DriverRepository {
       ...driver,
       vehicles: vehiclesWithFormattedSoat,
       completedTripsCount,
+      farePerSeat: driver?.trips?.[0]?.agreedPrice == null
+        ? null : Number(driver.trips[0].agreedPrice),
       starRating, // ⭐ Ej: 4.6
       online: 'online',
     };
@@ -286,6 +295,17 @@ export class PrismaDriverRepository implements DriverRepository {
           select: {
             id: true,
             status: true,
+            rejectionReason: true,
+            faces: {
+              orderBy: { createdAt: 'asc' },
+              select: {
+                id: true,
+                type: true,
+                url: true,
+                status: true,
+                rejectionReason: true,
+              },
+            },
             vehicles: {
               select: {
                 id: true,
@@ -299,13 +319,29 @@ export class PrismaDriverRepository implements DriverRepository {
                 floors: true,
                 seatsInfo: false,
                 photos: {
+                  orderBy: { createdAt: 'asc' },
                   select: {
                     id: true,
                     url: true,
                     description: true,
+                    type: true,
+                    status: true,
+                    rejectionReason: true,
                   },
                 },
-
+                documents: {
+                  orderBy: { createdAt: 'asc' },
+                  select: {
+                    id: true,
+                    type: true,
+                    number: true,
+                    fileUrl: true,
+                    validFrom: true,
+                    validUntil: true,
+                    status: true,
+                    rejectionReason: true,
+                  },
+                },
               },
             },
             mpAccount: {
@@ -369,9 +405,10 @@ export class PrismaDriverRepository implements DriverRepository {
     return notification;
   }
   async driverme(accountId: string) {
-    const dataDriver = await prisma.driverProfile.findFirst({
-
-    })
-
+    const driver = await this.getDriverProfile(accountId);
+    if (!driver?.driverProfile) {
+      throw new NotFoundException('Perfil de conductor no encontrado');
+    }
+    return driver;
   }
 }

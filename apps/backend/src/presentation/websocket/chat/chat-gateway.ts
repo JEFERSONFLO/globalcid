@@ -27,6 +27,99 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
     ) { }
     private messageRate = new Map<string, number>();
     private RATE_LIMIT_MS = 500; // 0.5 segundos
+    private async getUnreadCounts(accountId: string) {
+        const [passenger, driver] = await Promise.all([
+            this.prismaChatRepository.countUnreadByUser(accountId),
+            this.prismaChatRepository.countUnreadByDriver(accountId),
+        ]);
+        return { passenger, driver };
+    }
+
+    async notifyTripClosed(tripId: string) {
+        const reservations = await prisma.reservation.findMany({
+            where: { tripId },
+            select: { id: true },
+        });
+        if (!reservations.length) return;
+
+        const chats = await prisma.chat.findMany({
+            where: {
+                contextType: 'RESERVATION',
+                contextId: { in: reservations.map((reservation) => reservation.id) },
+            },
+            select: { id: true },
+        });
+
+        for (const chat of chats) {
+            this.server.to(`room:${chat.id}`).emit('chat:state', {
+                chatId: chat.id,
+                canWrite: false,
+                closedMessage: PrismaChatRepository.CLOSED_CHAT_MESSAGE,
+            });
+        }
+    }
+
+    async publishPersistedMessage(
+        senderAccountId: string,
+        chatId: string,
+        content: string,
+        message: { id: string; senderType: string; createdAt?: Date },
+    ) {
+        const messagePayload = {
+            id: message.id,
+            chatId,
+            from: senderAccountId,
+            senderType: message.senderType,
+            content,
+            at: message.createdAt?.toISOString() ?? new Date().toISOString(),
+        };
+
+        const participants = await this.prismaChatRepository.getParticipants(
+            chatId,
+            senderAccountId,
+        );
+
+        for (const accountId of participants) {
+            const sockets = this.presenceService.getSocketsByUserId(accountId);
+            if (!sockets.length) continue;
+
+            const updatedChats = await this.prismaChatRepository.findAllByUser(
+                accountId,
+                undefined,
+                this.presenceService,
+            );
+            const updatedDriverChats = await this.prismaChatRepository.findAllByDriver(
+                accountId,
+                undefined,
+                this.presenceService,
+            );
+            const unread = await this.getUnreadCounts(accountId);
+
+            sockets.forEach((socketId) => {
+                if (accountId === senderAccountId) {
+                    this.server.to(socketId).emit('chat:message_sent', {
+                        ...messagePayload,
+                        isMine: true,
+                    });
+                } else {
+                    this.server.to(socketId).emit('chat:receive_message', {
+                        ...messagePayload,
+                        isMine: false,
+                    });
+                    this.server.to(socketId).emit('receiveMessage', {
+                        ...messagePayload,
+                        message: content,
+                        isMine: false,
+                    });
+                }
+
+                this.server.to(socketId).emit('chat:updated', updatedChats);
+                this.server.to(socketId).emit('userChats', updatedDriverChats);
+                this.server.to(socketId).emit('chat:user_unread', unread.passenger);
+                this.server.to(socketId).emit('chat:driver_unread', unread.driver);
+            });
+        }
+    }
     // ===============================
     // 🔌 CONNECTION
     // ===============================
@@ -59,6 +152,9 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
             client.emit('chat:connected', { accountId });
             client.emit('chat:conversations', chats);
+            const unread = await this.getUnreadCounts(accountId);
+            client.emit('chat:user_unread', unread.passenger);
+            client.emit('chat:driver_unread', unread.driver);
 
             // ✅ Notificar a todos sus contactos que este usuario se conectó
             await this.notifyContactsStatusChange(accountId);
@@ -98,10 +194,19 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
                 undefined,
                 this.presenceService,
             );
+            const updatedDriverChats = await this.prismaChatRepository.findAllByDriver(
+                contactAccountId,
+                undefined,
+                this.presenceService,
+            );
+            const unread = await this.getUnreadCounts(contactAccountId);
 
             // 4. Emitir al contacto sus chats actualizados
             sockets.forEach((socketId) => {
                 this.server.to(socketId).emit('chat:updated', updatedChats);
+                this.server.to(socketId).emit('userChats', updatedDriverChats);
+                this.server.to(socketId).emit('chat:user_unread', unread.passenger);
+                this.server.to(socketId).emit('chat:driver_unread', unread.driver);
             });
         }
     }
@@ -205,6 +310,14 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
                 isMine: false,
             });
 
+            // Compatibilidad con la pantalla activa del conductor, que todavía
+            // consume el nombre heredado del evento.
+            client.to(room).emit('receiveMessage', {
+                ...messagePayload,
+                message: cleanMessage,
+                isMine: false,
+            });
+
             // ===============================
             // ✅ CONFIRMAR AL SENDER
             // ===============================
@@ -231,16 +344,50 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
                     undefined,
                     this.presenceService,
                 );
+                const updatedDriverChats =
+                    await this.prismaChatRepository.findAllByDriver(
+                        userId,
+                        undefined,
+                        this.presenceService,
+                    );
+                const unread = await this.getUnreadCounts(userId);
 
                 sockets.forEach((socketId) => {
                     this.server.to(socketId).emit('chat:updated', updatedChats);
+                    this.server.to(socketId).emit('userChats', updatedDriverChats);
+                    this.server.to(socketId).emit('chat:user_unread', unread.passenger);
+                    this.server.to(socketId).emit('chat:driver_unread', unread.driver);
                 });
             }
 
         } catch (err: any) {
             console.error('❌ send_message:', err.message);
-            client.emit('chat:error', { message: 'Error al enviar mensaje' });
+            client.emit('chat:error', {
+                message:
+                    err?.message === PrismaChatRepository.CLOSED_CHAT_MESSAGE
+                        ? err.message
+                        : 'Error al enviar mensaje',
+            });
         }
+    }
+
+    @SubscribeMessage('sendMessage')
+    async handleLegacySendMessage(
+        client: Socket,
+        payload: { id?: unknown; message?: unknown },
+    ) {
+        if (
+            !payload ||
+            typeof payload.id !== 'string' ||
+            typeof payload.message !== 'string'
+        ) {
+            return client.emit('chat:error', { message: 'Payload inválido' });
+        }
+
+        return this.handleSendMessage(client, {
+            chatId: payload.id,
+            message: payload.message,
+        });
     }
     private async buildSenderAccountId(msg: any): Promise<string | null> {
         if (msg.senderUserId) {
@@ -386,33 +533,55 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         console.log('📡 Senders únicos:', [...senderIds]);
 
         // 📡 5. Emit a senders
-        senderIds.forEach((senderId) => {
-            const sockets =
-                this.presenceService.getSocketsByUserId(senderId);
+        for (const senderId of senderIds) {
+            const sockets = this.presenceService.getSocketsByUserId(senderId);
+            if (!sockets.length) continue;
 
-            console.log(`📤 Emitiendo a sender ${senderId}`, sockets);
+            // Cada cuenta recibe únicamente su propia bandeja de conversaciones.
+            const senderChats = await this.prismaChatRepository.findAllByUser(
+                senderId,
+                undefined,
+                this.presenceService,
+            );
+            const senderDriverChats =
+                await this.prismaChatRepository.findAllByDriver(
+                    senderId,
+                    undefined,
+                    this.presenceService,
+                );
+            const unread = await this.getUnreadCounts(senderId);
 
             sockets.forEach((socketId) => {
-                console.log('➡️ Emit a socket:', socketId);
-
                 this.server.to(socketId).emit('chat:message_status', {
                     chatId: payload.chatId,
                     status: 'read',
                     by: userId,
                 });
-
-                this.server.to(socketId).emit('chat:updated', updatedChats);
+                this.server.to(socketId).emit('chat:updated', senderChats);
+                this.server.to(socketId).emit('userChats', senderDriverChats);
+                this.server.to(socketId).emit('chat:user_unread', unread.passenger);
+                this.server.to(socketId).emit('chat:driver_unread', unread.driver);
             });
-        });
+        }
 
         // 📡 6. Emit al propio usuario
         const mySockets =
             this.presenceService.getSocketsByUserId(userId);
+        const myDriverChats =
+            await this.prismaChatRepository.findAllByDriver(
+                userId,
+                undefined,
+                this.presenceService,
+            );
+        const myUnread = await this.getUnreadCounts(userId);
 
         console.log('📤 Emitiendo update al propio usuario:', mySockets);
 
         mySockets.forEach((socketId) => {
             this.server.to(socketId).emit('chat:updated', updatedChats);
+            this.server.to(socketId).emit('userChats', myDriverChats);
+            this.server.to(socketId).emit('chat:user_unread', myUnread.passenger);
+            this.server.to(socketId).emit('chat:driver_unread', myUnread.driver);
         });
 
         console.log('✅ [chat:read] proceso completado');
@@ -446,7 +615,16 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
                 });
             }
 
+            // Un chat aceptado después de conectar el socket debe quedar
+            // suscrito al consultar de nuevo la bandeja, sin reconectar.
+            for (const chat of chats) {
+                client.join(`room:${chat.id}`);
+            }
             client.emit('chat:conversations', chats);
+            client.emit(
+                'chat:user_unread',
+                await this.prismaChatRepository.countUnreadByUser(userId),
+            );
 
         } catch (err) {
             console.error('❌ get_conversations:', err);
@@ -454,6 +632,54 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
             client.emit('chat:error', {
                 message: 'Error interno',
             });
+        }
+    }
+
+    // El badge siempre usa todas las conversaciones del conductor, sin filtros de búsqueda.
+    @SubscribeMessage('chat:get_driver_unread')
+    async handleGetDriverUnread(client: Socket) {
+        const accountId = this.presenceService.getUserIdBySocketId(client.id);
+        if (!accountId) {
+            return client.emit('chat:error', { message: 'No autorizado' });
+        }
+
+        client.emit(
+            'chat:driver_unread',
+            await this.prismaChatRepository.countUnreadByDriver(accountId),
+        );
+    }
+
+    @SubscribeMessage('getDriverChats')
+    async handleGetDriverChats(
+        client: Socket,
+        payload?: { search?: unknown },
+    ) {
+        const userId =
+            this.presenceService.getUserIdBySocketId(client.id);
+
+        if (!userId) {
+            return client.emit('chat:error', { message: 'No autorizado' });
+        }
+
+        const search = typeof payload?.search === 'string'
+            ? payload.search
+            : undefined;
+        const chats = await this.prismaChatRepository.findAllByDriver(
+            userId,
+            search,
+            this.presenceService,
+        );
+
+        for (const chat of chats) {
+            client.join(`room:${chat.id}`);
+        }
+
+        client.emit('userChats', chats);
+        if (!search) {
+            client.emit(
+                'chat:driver_unread',
+                await this.prismaChatRepository.countUnreadByDriver(userId),
+            );
         }
     }
 
@@ -476,6 +702,10 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         if (!isAllowed) return;
 
         client.join(`room:${payload.chatId}`);
+        client.emit('chat:state', {
+            chatId: payload.chatId,
+            ...(await this.prismaChatRepository.getChatLifecycle(payload.chatId)),
+        });
     }
 
     // ===============================
@@ -517,6 +747,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         if (!isAllowed) return;
 
         client.to(`room:${payload.chatId}`).emit('chat:typing', {
+            chatId: payload.chatId,
             userId,
         });
     }
@@ -539,6 +770,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect {
         if (!isAllowed) return;
 
         client.to(`room:${payload.chatId}`).emit('chat:stop_typing', {
+            chatId: payload.chatId,
             userId,
         });
     }

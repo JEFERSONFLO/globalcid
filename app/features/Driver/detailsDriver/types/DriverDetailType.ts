@@ -54,6 +54,7 @@ export type DriverDetail = {
   driverScore: DriverScore;
   vehicles: Vehicle[];
   completedTripsCount: string;
+  farePerSeat: number | null;
   online: string;
   starRating: string;
 };

@@ -21,7 +21,7 @@ export default defineConfig({
     host: "0.0.0.0",
     port: 5173,
     allowedHosts: [
-      "paneladmin.vynacode.com"
+      "admin.vynacode.dev", "paneladmin.vynacode.com"
     ],
     watch: {
       usePolling: true,

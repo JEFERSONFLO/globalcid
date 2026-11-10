@@ -1,0 +1,384 @@
+--- a/src/infrastructure/persistence/prisma/app/reservations/reservations.repository.ts
++++ b/src/infrastructure/persistence/prisma/app/reservations/reservations.repository.ts
+@@ -1,6 +1,7 @@
+ import {
+   BadGatewayException,
+   BadRequestException,
++  ConflictException,
+   ForbiddenException,
+   Injectable,
+   NotFoundException,
+@@ -440,11 +441,10 @@
+   }
+ 
+   async reservationAction(accountId: string, data: ReservationActionDto) {
+-    // Buscar la reserva
+-    const reservation = await this.ReservationActionRepository.reservationId(data.reservationId)
+-    if (!reservation) {
+-      throw new NotFoundException('Reserva no encontrada');
+-    }
++    // La consulta inicial conserva los datos necesarios para las notificaciones.
++    const reservation = await this.ReservationActionRepository.reservationId(
++      data.reservationId,
++    );
+ 
+     const validDriver = await prisma.user.findFirst({
+       where: { account_id: accountId },
+@@ -456,97 +456,165 @@
+         },
+       },
+     });
+-    const dirverId = validDriver?.driverProfile?.id;
+-    // Validar que la reserva pertenece al conductor
+-    if (reservation.trip?.driverId !== dirverId) {
++
++    const driverId = validDriver?.driverProfile?.id;
++
++    if (!driverId || reservation.trip?.driverId !== driverId) {
+       throw new BadRequestException('No puedes modificar esta reserva');
+     }
+ 
+-    // Actualizar el estado de la reserva
+-    const reservationStatus = await prisma.reservation.update({
+-      where: { id: data.reservationId },
+-      data: {
+-        status: data.action,
+-        used: ReservationUsed.UNUSED,
+-      },
+-    });
+-    const creditUsed = Number(reservation?.creditUsed) || 0;
+-    const seatReserved = reservation.seatsReserved
+-    const passengerIds = reservation?.passenger?.id || '';
+-    if (data.action === ReservationStatus.ACCEPTED) {
+-
+-      const credits = await this.ReservationActionRepository.validateTripsAndCreditsAndSubscripciones(passengerIds, creditUsed, reservation.trip?.id!, seatReserved);
+-    }
+-    if (data.action === ReservationStatus.REJECTED) {
+-      const rervationSeat = await prisma.reservationSeat.findFirst({
+-        where: {
+-          reservationId: data.reservationId,
++    // Estado, validación de créditos/suscripción y cambios de rechazo se
++    // confirman juntos. Si cualquier validación falla, PostgreSQL revierte todo.
++    const transactionResult = await prisma.$transaction(
++      async (tx) => {
++        const currentReservation = await tx.reservation.findUnique({
++          where: { id: data.reservationId },
++          select: {
++            id: true,
++            status: true,
++            creditUsed: true,
++            seatsReserved: true,
++            passengerId: true,
++            trip: {
++              select: {
++                id: true,
++                driverId: true,
++              },
++            },
++          },
++        });
++
++        if (!currentReservation) {
++          throw new NotFoundException('Reserva no encontrada');
++        }
++
++        if (currentReservation.trip?.driverId !== driverId) {
++          throw new BadRequestException('No puedes modificar esta reserva');
++        }
++
++        // Repetir la misma acción es idempotente: no vuelve a descontar créditos.
++        if (currentReservation.status === data.action) {
++          return {
++            reservationStatus: currentReservation,
++            changed: false,
++          };
++        }
++
++        if (currentReservation.status !== ReservationStatus.PENDING) {
++          throw new ConflictException(
++            `No se puede cambiar una reserva en estado ${currentReservation.status}`,
++          );
++        }
++
++        if (data.action === ReservationStatus.ACCEPTED) {
++          if (!currentReservation.passengerId || !currentReservation.trip?.id) {
++            throw new BadRequestException(
++              'La reserva no tiene pasajero o viaje asociado',
++            );
++          }
++
++          await this.ReservationActionRepository.validateTripsAndCreditsAndSubscripciones(
++            currentReservation.passengerId,
++            Number(currentReservation.creditUsed) || 0,
++            currentReservation.trip.id,
++            currentReservation.seatsReserved,
++            tx,
++          );
++
++          const reservationStatus = await tx.reservation.update({
++            where: { id: currentReservation.id },
++            data: {
++              status: ReservationStatus.ACCEPTED,
++              used: ReservationUsed.UNUSED,
++            },
++          });
++
++          return { reservationStatus, changed: true };
++        }
++
++        // Mantiene la conducta existente al rechazar, pero dentro de la
++        // misma transacción para no dejar una actualización parcial.
++        const reservationSeat = await tx.reservationSeat.findFirst({
++          where: {
++            reservationId: data.reservationId,
++          },
++        });
++
++        const reservationStatus = await tx.reservation.update({
++          where: { id: currentReservation.id },
++          data: {
++            status: ReservationStatus.REJECTED,
++            used: ReservationUsed.REJECTED,
++          },
++        });
++
++        if (reservationSeat?.seatId) {
++          await tx.seat.update({
++            where: { id: reservationSeat.seatId },
++            data: {
++              isAvailable: false,
++            },
++          });
++        }
++
++        return { reservationStatus, changed: true };
++      },
++      {
++        isolationLevel: 'Serializable',
++      },
++    );
++
++    const { reservationStatus, changed } = transactionResult;
++
++    // No repetimos notificaciones externas si la misma acción ya estaba aplicada.
++    if (changed) {
++      const accountReservationId = reservation.passenger?.account_id;
++      const TokenSession = await prisma.session.findFirst({
++        where: { account_id: accountReservationId, is_active: true },
++        select: {
++          id: true,
++          token: true,
+         },
+       });
+-      const updateStatusReservation = await prisma.reservation.update({
+-        where: { id: data.reservationId },
+-        data: {
+-          used: ReservationUsed.REJECTED,
+-        },
+-      });
+-      const seatId = rervationSeat?.seatId;
+-
+-      await prisma.seat.update({
+-        where: { id: seatId },
+-        data: {
+-          isAvailable: false,
+-        },
+-      });
+-    }
+-    /* Datos a enviar en nofiticacion */
+-    const accountReservationId = reservation.passenger?.account_id;
+-    console.log('Cuenta del pasajero en la reservación', accountReservationId);
+-    const TokenSession = await prisma.session.findFirst({
+-      where: { account_id: accountReservationId, is_active: true },
+-      select: {
+-        id: true,
+-        token: true,
+-      },
+-    });
+-    console.log('datos token sesion', TokenSession);
+-    const passengerToken = TokenSession?.token;
+-    console.log('token del pasjero fcm', passengerToken);
+-    const TripId = reservation.trip?.id;
+-    if (passengerToken) {
+-      const isAccepted = data.action === ReservationStatus.ACCEPTED;
+-      const title = isAccepted ? 'Reserva aceptada 🚖' : 'Reserva rechazada ❌';
+-      const body = isAccepted
+-        ? `Tu reservación hacia ${reservation.route?.destination} fue aceptada por el conductor.`
+-        : `Tu reservación hacia ${reservation.route?.destination} fue rechazada por el conductor.`;
+-
+-      try {
+-        const response = await this.firebaseService.sendNotificationToDevice(
+-          passengerToken,
+-          {
+-            notification: { title, body },
+-            data: {
+-              type: isAccepted
+-                ? 'RESERVATION_ACCEPTED'
+-                : 'RESERVATION_REJECTED',
+-              reservationId: reservation.id.toString(),
+-              tripId: reservation.trip?.id?.toString() ?? '',
+-              link: `com.fflorescuba.appreservas://passenger/panel/ride/ActiveRide?tripId=${TripId}`,
+-              /* //passenger/panel/ride/ActiveRide? */
+-            },
+-          },
++
++      const passengerToken = TokenSession?.token;
++      const TripId = reservation.trip?.id;
++
++      if (passengerToken) {
++        const isAccepted = data.action === ReservationStatus.ACCEPTED;
++        const title = isAccepted ? 'Reserva aceptada 🚖' : 'Reserva rechazada ❌';
++        const body = isAccepted
++          ? `Tu reservación hacia ${reservation.route?.destination} fue aceptada por el conductor.`
++          : `Tu reservación hacia ${reservation.route?.destination} fue rechazada por el conductor.`;
++
++        try {
++          const response = await this.firebaseService.sendNotificationToDevice(
++            passengerToken,
++            {
++              notification: { title, body },
++              data: {
++                type: isAccepted
++                  ? 'RESERVATION_ACCEPTED'
++                  : 'RESERVATION_REJECTED',
++                reservationId: reservation.id.toString(),
++                tripId: reservation.trip?.id?.toString() ?? '',
++                link: `com.fflorescuba.appreservas://passenger/panel/ride/ActiveRide?tripId=${TripId}`,
++              },
++            },
++          );
++
++          console.log(
++            `📢 Notificación enviada al pasajero (${isAccepted ? 'ACEPTADA' : 'RECHAZADA'}):`,
++            response,
++          );
++        } catch (error) {
++          console.error('❌ Error al enviar notificación al pasajero:', error);
++        }
++      } else {
++        console.warn(
++          '⚠️ No se encontró token activo para el pasajero, no se envió notificación.',
+         );
+-
+-        console.log(
+-          `📢 Notificación enviada al pasajero (${isAccepted ? 'ACEPTADA' : 'RECHAZADA'}):`,
+-          response,
+-        );
+-      } catch (error) {
+-        console.error('❌ Error al enviar notificación al pasajero:', error);
+       }
+-    } else {
+-      console.warn(
+-        '⚠️ No se encontró token activo para el pasajero, no se envió notificación.',
+-      );
+     }
+ 
+     const tripId = reservation.trip?.id || 'NA';
+@@ -554,20 +622,20 @@
+     const statusTrip = reservation.trip?.status || 'NA';
+     const originRoute = reservation.route?.origin;
+     const destinationRoute = reservation.route?.destination;
+-    const driverId = reservation.trip?.driver.user.account_id || 'NA';
+-    const statusR = reservationStatus.status || 'DENIED';
++    const driverAccountId = reservation.trip?.driver.user.account_id || 'NA';
+     const passengerId = reservation.passenger?.account_id || 'NA';
+     const tripNumber = reservation.trip?.tripNumber;
++
+     return {
+-      tripId: tripId,
+-      routerId: routerId,
++      tripId,
++      routerId,
+       status: statusTrip,
+       pickup: originRoute,
+       destination: destinationRoute,
+-      driverId: driverId,
+-      statusreservation: statusR,
+-      passengerId: passengerId,
+-      tripNumber: tripNumber,
++      driverId: driverAccountId,
++      statusreservation: reservationStatus.status || 'DENIED',
++      passengerId,
++      tripNumber,
+       reservationId: reservation.id,
+     };
+   }
+--- a/src/infrastructure/persistence/prisma/app/reservations/reservationAction.repository.ts
++++ b/src/infrastructure/persistence/prisma/app/reservations/reservationAction.repository.ts
+@@ -4,7 +4,7 @@
+     Injectable,
+     NotFoundException,
+ } from '@nestjs/common';
+-import { ReservationStatus, ReservationUsed } from 'generated/prisma/client';
++import { Prisma, ReservationStatus, ReservationUsed } from 'generated/prisma/client';
+ import { prisma } from 'src/lib/prisma';
+ 
+ 
+@@ -161,10 +161,11 @@
+         userId: string,
+         creditUsed: number,
+         tripId: string,
+-        seatReserved: number
++        seatReserved: number,
++        tx: Prisma.TransactionClient,
+     ) {
+         // Obtener cuenta del usuario
+-        const account = await prisma.user.findUnique({
++        const account = await tx.user.findUnique({
+             where: { id: userId },
+             select: { id: true, account_id: true }
+         });
+@@ -172,7 +173,7 @@
+         const accountId = account?.account_id || '';
+ 
+         // Obtener suscripción (si existe)
+-        const subscripcion = await prisma.subscription.findFirst({
++        const subscripcion = await tx.subscription.findFirst({
+             where: { accountId },
+             select: {
+                 id: true,
+@@ -181,7 +182,7 @@
+         });
+ 
+         // Obtener trips gratis usados
+-        const freeTrips = await prisma.freeTrip.findMany({
++        const freeTrips = await tx.freeTrip.findMany({
+             where: { userId, tripId, used: true },
+             select: { id: true }
+         });
+@@ -206,7 +207,7 @@
+ 
+             if (tripsAllowed >= seatsToCharge) {
+                 // La suscripción cubre todos los asientos restantes
+-                await prisma.subscription.update({
++                await tx.subscription.update({
+                     where: { id: subscripcion.id },
+                     data: {
+                         tripsAllowed: tripsAllowed - seatsToCharge
+@@ -223,7 +224,7 @@
+                 // La suscripción cubre parcialmente → restamos lo que puede
+                 const remainingSeats = seatsToCharge - tripsAllowed;
+ 
+-                await prisma.subscription.update({
++                await tx.subscription.update({
+                     where: { id: subscripcion.id },
+                     data: {
+                         tripsAllowed: 0
+@@ -239,7 +240,7 @@
+         // -----------------------------------------
+ 
+         // Obtener registro de créditos
+-        const userCredit = await prisma.credit.findUnique({
++        const userCredit = await tx.credit.findUnique({
+             where: { userId }
+         });
+ 
+@@ -253,7 +254,7 @@
+         }
+ 
+         // Descontar créditos
+-        const updatedCredit = await prisma.credit.update({
++        const updatedCredit = await tx.credit.update({
+             where: { userId },
+             data: {
+                 credits: { decrement: creditUsed }

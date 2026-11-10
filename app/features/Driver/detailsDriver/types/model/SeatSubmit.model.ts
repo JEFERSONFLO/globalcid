@@ -5,6 +5,7 @@ export interface SeatSubmit {
    idDriver: string;
    idRoute: string;
    idVehicle: string;
+   quotedFarePerSeat: number;
    seats?: Seats[];
 }
 

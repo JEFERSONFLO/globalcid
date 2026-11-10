@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+  <shortcut
+    android:shortcutId="globalcid_passenger"
+    android:enabled="true"
+    android:icon="@drawable/globalcid_passenger"
+    android:shortcutShortLabel="@string/globalcid_passenger_short"
+    android:shortcutLongLabel="@string/globalcid_passenger_long">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.fflorescuba.appreservas"
+      android:targetClass="com.fflorescuba.appreservas.MainActivity"
+      android:data="com.fflorescuba.appreservas:///?entry=passenger" />
+  </shortcut>
+  <shortcut
+    android:shortcutId="globalcid_driver"
+    android:enabled="true"
+    android:icon="@drawable/globalcid_driver"
+    android:shortcutShortLabel="@string/globalcid_driver_short"
+    android:shortcutLongLabel="@string/globalcid_driver_long">
+    <intent
+      android:action="android.intent.action.VIEW"
+      android:targetPackage="com.fflorescuba.appreservas"
+      android:targetClass="com.fflorescuba.appreservas.MainActivity"
+      android:data="com.fflorescuba.appreservas:///?entry=driver" />
+  </shortcut>
+</shortcuts>

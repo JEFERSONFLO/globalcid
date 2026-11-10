@@ -14,7 +14,7 @@ const InfoBox = () => (
             style={{ marginRight: 8 }}
         />
         <Text style={styles.infoText}>
-            Asegúrate de que los documentos estén vigentes, sean claramente visibles y que ingreses correctamente los números de documento.
+            Asegúrate de que los documentos estén vigentes y sean claramente visibles en las fotos.
         </Text>
     </View>
 );

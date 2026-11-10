@@ -11,8 +11,8 @@ export const DocumentGrid = ({
 }: {
     documents: any[];
     onImageClick: (url: string) => void;
-    onApprove: (docId: string) => void;
-    onReject: (docId: string, docType: string) => void;
+    onApprove?: (docId: string) => void;
+    onReject?: (docId: string, docType: string) => void;
     formatDate: (date: string) => string;
     getStatusColor: (
         status: string
@@ -30,8 +30,8 @@ export const DocumentGrid = ({
         <ComponentGrid
             documents={documents}
             onImageClick={(url) => onImageClick(url)}
-            onApprove={(doc) => onApprove(doc.id)}
-            onReject={(doc) => onReject(doc.id, doc.type)}
+            onApprove={onApprove ? (doc) => onApprove(doc.id) : undefined}
+            onReject={onReject ? (doc) => onReject(doc.id, doc.type) : undefined}
             formatDate={formatDate}
             getStatusColor={getStatusColor}
         />

@@ -34,6 +34,13 @@ export default function Config() {
 
       await setIsDriverMode(false);
 
+      // La cuenta pendiente o rechazada puede consultar y corregir documentos
+      // sin activar el panel de conduccion.
+      if (decision.type === "verification") {
+        router.push("/mod/config/Verification/VerificationScreen");
+        return;
+      }
+
       if (decision.type === "registration") {
         router.push({
           pathname: "/register/driver-account/registerAccountDriver",

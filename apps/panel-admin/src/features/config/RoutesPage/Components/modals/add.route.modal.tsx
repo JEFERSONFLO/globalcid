@@ -420,7 +420,12 @@ export const AddRouteModal = ({ open, onClose, showSnackbar }: AddRouteModalProp
             }
         ] as any);
 
-        const blob = new Blob([buffer], {
+        // Copiamos los bytes a un ArrayBuffer propio para que BlobPart no reciba
+        // directamente el Buffer de Node (Buffer<ArrayBufferLike>).
+        const excelArrayBuffer = new ArrayBuffer(buffer.byteLength);
+        new Uint8Array(excelArrayBuffer).set(buffer);
+
+        const blob = new Blob([excelArrayBuffer], {
             type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
         });
 

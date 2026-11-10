@@ -86,6 +86,16 @@ export class ReservationsController {
 
   @ApiBearerAuth('access-token')
   @UseGuards(JwtGuard)
+  @Get(':id/status')
+  async reservationStatus(
+    @CurrentAccount() account: any,
+    @Param('id') id: string,
+  ) {
+    return this.reservationsUseCase.getPassengerReservationStatus(account.id, id);
+  }
+
+  @ApiBearerAuth('access-token')
+  @UseGuards(JwtGuard)
   @Get('pending')
   async reservationPending(@CurrentAccount() account: any) {
     return this.reservationsUseCase.reservationPending(account.id);

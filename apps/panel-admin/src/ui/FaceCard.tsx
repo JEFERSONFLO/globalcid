@@ -106,7 +106,7 @@ export const FaceCardComponent = ({
                 }
             />
 
-            {data.status === "Pending" && (
+            {data.status === "Pending" && (onApprove || onReject) && (
                 <Box sx={{ p: 1, display: "flex", gap: 1, justifyContent: "center" }}>
                     {onApprove && (
                         <Tooltip title={approveTooltip}>

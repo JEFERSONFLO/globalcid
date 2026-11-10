@@ -45,7 +45,7 @@ describe('Programacion de buses — pertenencia y estado', () => {
     await expect(repo.busrecreateservationavailable('actor', createDto)).rejects.toThrow(BadRequestException);
     expect(db.busAvailability.create).not.toHaveBeenCalled();
     expect(db.route.findFirst).toHaveBeenCalledWith({
-      where: { id: 'ruta-a', active: true, OR: [{ tripMode: 'RESERVED' }, { allowBoth: true }] },
+      where: { id: 'ruta-a', active: true, OR: [{ tripMode: 'RESERVED' }, { tripMode: 'BOTH' }, { allowBoth: true }] },
       select: { id: true },
     });
   });

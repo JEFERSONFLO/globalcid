@@ -40,7 +40,7 @@ export const EditRouteModal = ({ open, onClose, route, showSnackbar }: EditRoute
     const [isLoadingCoords, setIsLoadingCoords] = useState(false);
 
     // Estado del formulario basado en la ruta existente
-    const [editRouteForm, setEditRouteForm] = useState<UpdateRouteDto & { tripMode?: "RESERVED" | "QUICK" | "BOTH" }>({
+    const [editRouteForm, setEditRouteForm] = useState<UpdateRouteDto>({
         name: '',
         origin: '',
         originLat: 0,
@@ -66,7 +66,7 @@ export const EditRouteModal = ({ open, onClose, route, showSnackbar }: EditRoute
                 destinationLng: route.destinationLng || 0,
                 costPerSeat: route.costPerSeat || 0,
                 active: route.active !== undefined ? route.active : true,
-                tripMode: route.tripMode || "QUICK",
+                tripMode: route.allowBoth ? "BOTH" : route.tripMode || "QUICK",
             });
         }
     }, [route]);
@@ -112,7 +112,7 @@ export const EditRouteModal = ({ open, onClose, route, showSnackbar }: EditRoute
         }
     };
 
-    const handleEditRouteFormChange = (field: keyof UpdateRouteDto | 'tripMode', value: any) => {
+    const handleEditRouteFormChange = (field: keyof UpdateRouteDto, value: any) => {
         setEditRouteForm(prev => ({
             ...prev,
             [field]: value
@@ -148,6 +148,7 @@ export const EditRouteModal = ({ open, onClose, route, showSnackbar }: EditRoute
         if (editRouteForm.destinationLng !== route.destinationLng) updateData.destinationLng = editRouteForm.destinationLng;
         if (editRouteForm.costPerSeat !== route.costPerSeat) updateData.costPerSeat = editRouteForm.costPerSeat;
         if (editRouteForm.active !== route.active) updateData.active = editRouteForm.active;
+        if (editRouteForm.tripMode !== (route.allowBoth ? "BOTH" : route.tripMode)) updateData.tripMode = editRouteForm.tripMode;
 
         // Si no hay cambios, mostrar mensaje y cerrar
         if (Object.keys(updateData).length === 0) {

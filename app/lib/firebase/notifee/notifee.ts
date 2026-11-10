@@ -21,28 +21,48 @@ export async function initNotifee() {
 export async function showChatNotification(data: any) {
     await initNotifee();
 
+    const chatId = typeof data?.chatId === "string" ? data.chatId : "";
+    if (!chatId) return;
+
+    const notificationData = {
+        type: "chat",
+        chatId,
+        senderType: typeof data.senderType === "string" ? data.senderType : "",
+        senderAccountId:
+            typeof data.senderAccountId === "string" ? data.senderAccountId : "",
+        senderName: typeof data.senderName === "string" ? data.senderName : "Usuario",
+        avatar: typeof data.avatar === "string" ? data.avatar : "",
+        message: typeof data.message === "string" ? data.message : "",
+    };
+
     await notifee.displayNotification({
-        title: data.senderName ?? "Mensaje",
-        body: data.message ?? "",
+        id: `chat-${chatId}`,
+        title: notificationData.senderName,
+        body: notificationData.message,
+        data: notificationData,
 
         android: {
             channelId: "chat",
             category: AndroidCategory.MESSAGE,
+            pressAction: {
+                id: "view",
+                launchActivity: "default",
+            },
 
             style: {
                 type: AndroidStyle.MESSAGING,
 
                 person: {
-                    name: data.senderName ?? "Usuario",
+                    name: notificationData.senderName,
                 },
 
                 messages: [
                     {
-                        text: data.message ?? "",
+                        text: notificationData.message,
                         timestamp: Date.now(),
 
                         person: {
-                            name: data.senderName ?? "Usuario",
+                            name: notificationData.senderName,
                         },
                     },
                 ],
@@ -61,9 +81,10 @@ export async function showChatNotification(data: any) {
                 },
 
                 {
-                    title: "Marcar leído",
+                    title: "Ver",
                     pressAction: {
-                        id: "read",
+                        id: "view",
+                        launchActivity: "default",
                     },
                 },
             ],

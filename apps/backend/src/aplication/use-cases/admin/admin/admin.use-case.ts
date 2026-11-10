@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { PaymentType } from 'generated/prisma/client';
+import { PaymentType, TripMode } from 'generated/prisma/client';
 import * as path from 'path';
 import { LogoUpdate, UpdateCompanyDtoAdm } from 'src/aplication/dtos/admin/company-admin.dto';
 import { LogoUpdateUser, UpdateUserDtoAdm } from 'src/aplication/dtos/admin/create-admin.dto';
@@ -70,8 +70,14 @@ export class AdminUseCase {
         return this.AdminRepository.toggleRouteStatus(id, dto);
     }
 
-    async allRoutes(adminId: string, page: number, limit: number) {
-        return this.AdminRepository.allRoutes(adminId, page, limit);
+    async allRoutes(adminId: string, page: number, limit: number, filters: {
+        search?: string;
+        origin?: string;
+        destination?: string;
+        tripMode?: TripMode;
+        hasDriver?: boolean;
+    } = {}) {
+        return this.AdminRepository.allRoutes(adminId, page, limit, filters);
     }
 
     async recentDrivers(adminId: string) {

@@ -8,11 +8,15 @@ import { ChatUseCase } from 'src/aplication/use-cases/app/Chat/Chat.use-case';
 import { CurrentAccount } from 'src/common/decorators/current-account.decorator';
 
 import { JwtGuard } from 'src/presentation/rest/common/guards/app/jwt.guard';
+import { ChatGateway } from 'src/presentation/websocket/chat/chat-gateway';
 
 @ApiTags('Aplication - Chat - Management')
 @Controller('Chat')
 export class ChatController {
-    constructor(private readonly chatUseCase: ChatUseCase) { }
+    constructor(
+        private readonly chatUseCase: ChatUseCase,
+        private readonly chatGateway: ChatGateway,
+    ) { }
 
     @UseGuards(JwtGuard)
     @ApiBearerAuth('access-token')
@@ -20,8 +24,15 @@ export class ChatController {
     async findAllByUser(
         @CurrentAccount() account: any,
         @Query('search') search?: string,
+        @Query('page') page = '1',
+        @Query('limit') limit = '10',
     ) {
-        return this.chatUseCase.getChatsByUser(account.id, search);
+        return this.chatUseCase.getChatsByUser(
+            account.id,
+            search,
+            Math.max(1, +page || 1),
+            Math.min(10, Math.max(1, +limit || 10)),
+        );
     }
 
     @UseGuards(JwtGuard)
@@ -30,14 +41,21 @@ export class ChatController {
     async findAllByDriver(
         @CurrentAccount() account: any,
         @Query('search') search?: string,
+        @Query('page') page = '1',
+        @Query('limit') limit = '10',
     ) {
-        return this.chatUseCase.getChatsByDriver(account.id, search);
+        return this.chatUseCase.getChatsByDriver(
+            account.id,
+            search,
+            Math.max(1, +page || 1),
+            Math.min(10, Math.max(1, +limit || 10)),
+        );
     }
     @UseGuards(JwtGuard)
     @ApiBearerAuth('access-token')
     @Post()
     async createChat(@CurrentAccount() account: any, @Body() dto: CreateChatDto) {
-        return this.chatUseCase.createChat(dto.reservationId);
+        return this.chatUseCase.createChat(dto.reservationId, account.id);
     }
 
 
@@ -45,7 +63,14 @@ export class ChatController {
     @ApiBearerAuth('access-token')
     @Post('messages')
     async sendMessage(@CurrentAccount() account: any, @Body() data: MessageDto) {
-        return this.chatUseCase.sendMessage(account.id, data);
+        const message = await this.chatUseCase.sendMessage(account.id, data);
+        await this.chatGateway.publishPersistedMessage(
+            account.id,
+            data.chatId,
+            data.content,
+            message,
+        );
+        return message;
     }
     @UseGuards(JwtGuard)
     @ApiBearerAuth('access-token')
@@ -92,10 +117,15 @@ export class ChatController {
     async getMessages(
         @Param('chatId') chatId: string,
         @Query('page') page = '1',
-        @Query('limit') limit = '30',
+        @Query('limit') limit = '20',
         @CurrentAccount() account: any,
     ) {
 
-        return this.chatUseCase.getMessages(chatId, account.id, +page, +limit);
+        return this.chatUseCase.getMessages(
+            chatId,
+            account.id,
+            Math.max(1, +page || 1),
+            Math.min(20, Math.max(1, +limit || 20)),
+        );
     }
 }

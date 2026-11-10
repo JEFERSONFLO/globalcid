@@ -1,0 +1,236 @@
+diff --git a/src/aplication/use-cases/app/Chat/Chat.use-case.ts b/src/aplication/use-cases/app/Chat/Chat.use-case.ts
+index 3f24344..13de5b0 100644
+--- a/src/aplication/use-cases/app/Chat/Chat.use-case.ts
++++ b/src/aplication/use-cases/app/Chat/Chat.use-case.ts
+@@ -14,8 +14,8 @@ export class ChatUseCase {
+     return this.chatRepository.findAllByDriver(driverId, search);
+   }
+ 
+-  async createChat(reservationId: string) {
+-    return this.chatRepository.createChat(reservationId);
++  async createChat(reservationId: string, accountId?: string) {
++    return this.chatRepository.createChat(reservationId, accountId);
+   }
+ 
+   async sendMessage(userId: string, data: MessageInterface) {
+diff --git a/src/aplication/use-cases/app/reservations/reservations.use-case.ts b/src/aplication/use-cases/app/reservations/reservations.use-case.ts
+index b3a3cd9..32a903c 100644
+--- a/src/aplication/use-cases/app/reservations/reservations.use-case.ts
++++ b/src/aplication/use-cases/app/reservations/reservations.use-case.ts
+@@ -1,4 +1,4 @@
+-import { forwardRef, Inject, Injectable } from '@nestjs/common';
++import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
+ import { ReservationStatus } from 'generated/prisma/client';
+ import { PickedUpDto } from 'src/aplication/dtos/app/reservation/pickedup.dto';
+ import { CreateReservationDto } from 'src/aplication/dtos/app/reservation/reservation.dto';
+@@ -17,6 +17,7 @@ import { PaymentUseCase } from '../Payments/Payment.use-case';
+ import { ReportDto } from 'src/presentation/rest/app/reservations/reservations.controller';
+ @Injectable()
+ export class ReservationsUseCase {
++  private readonly logger = new Logger(ReservationsUseCase.name);
+   constructor(
+     private readonly ReservationsRepository: PrismaReservationsRepository,
+     //private readonly paymentsUseCase: PaymentUseCase,
+@@ -77,6 +78,12 @@ export class ReservationsUseCase {
+       dataResutl.routerId,
+     );
+     if (data.action === ReservationStatus.ACCEPTED) {
++      // La reserva ya fue aceptada: un fallo del chat no debe anular esa operación.
++      try {
++        await this.chatUsecase.createChat(data.reservationId);
++      } catch (error) {
++        this.logger.error('No se pudo crear el chat de la reserva aceptada', error);
++      }
+       this.presenceGateway.notifyTripUpdate(
+         dataResutl.tripId,
+         dataResutl.driverId,
+@@ -100,7 +107,6 @@ export class ReservationsUseCase {
+         dataResutl.statusreservation,
+         dataResutl.reservationId,
+       );
+-      this.chatUsecase.createChat(data.reservationId);
+     } else {
+       this.presenceGateway.notifyACTION(
+         dataResutl.passengerId,
+diff --git a/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts b/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts
+new file mode 100644
+index 0000000..5bc5eb0
+--- /dev/null
++++ b/src/infrastructure/persistence/prisma/app/chat/chat.create.spec.ts
+@@ -0,0 +1,68 @@
++import { ConflictException, ForbiddenException } from '@nestjs/common';
++import { ContextType, ConversationType, ReservationStatus } from 'generated/prisma/client';
++import { PrismaChatRepository } from './chat.repository';
++
++const db = {
++  reservation: { findUnique: jest.fn() },
++  chat: { findFirst: jest.fn(), create: jest.fn() },
++};
++
++jest.mock('src/lib/prisma', () => ({ prisma: db }));
++
++const acceptedReservation = {
++  id: 'reservation-1',
++  status: ReservationStatus.ACCEPTED,
++  passenger: { id: 'passenger-1', account_id: 'account-passenger' },
++  trip: {
++    driverId: 'driver-1',
++    driver: { user: { account_id: 'account-driver' } },
++  },
++};
++
++describe('PrismaChatRepository — chat de reserva de conductor', () => {
++  const repository = new PrismaChatRepository({} as never);
++
++  beforeEach(() => {
++    jest.resetAllMocks();
++    db.reservation.findUnique.mockResolvedValue(acceptedReservation);
++    db.chat.findFirst.mockResolvedValue(null);
++    db.chat.create.mockResolvedValue({ id: 'chat-1' });
++  });
++
++  it('crea el chat y ambos participantes sin mensaje ficticio', async () => {
++    await expect(repository.createChat('reservation-1', 'account-passenger')).resolves.toEqual({ id: 'chat-1' });
++    expect(db.chat.findFirst).toHaveBeenCalledWith({
++      where: { contextType: ContextType.RESERVATION, contextId: 'reservation-1' },
++    });
++    expect(db.chat.create).toHaveBeenCalledWith({
++      data: {
++        conversationType: ConversationType.DIRECT,
++        contextType: ContextType.RESERVATION,
++        contextId: 'reservation-1',
++        participants: { create: [{ userId: 'passenger-1' }, { driverId: 'driver-1' }] },
++      },
++    });
++  });
++
++  it('no permite que una cuenta ajena cree el chat', async () => {
++    await expect(repository.createChat('reservation-1', 'intruso')).rejects.toBeInstanceOf(ForbiddenException);
++    expect(db.chat.create).not.toHaveBeenCalled();
++    expect(db.chat.findFirst).not.toHaveBeenCalled();
++  });
++
++  it('no crea conversaciones de reservas pendientes', async () => {
++    db.reservation.findUnique.mockResolvedValue({ ...acceptedReservation, status: ReservationStatus.PENDING });
++    await expect(repository.createChat('reservation-1', 'account-driver')).rejects.toBeInstanceOf(ConflictException);
++    expect(db.chat.create).not.toHaveBeenCalled();
++  });
++
++  it('reutiliza un chat ya creado por la misma reserva', async () => {
++    db.chat.findFirst.mockResolvedValue({ id: 'existing-chat' });
++    await expect(repository.createChat('reservation-1', 'account-driver')).resolves.toEqual({ id: 'existing-chat' });
++    expect(db.chat.create).not.toHaveBeenCalled();
++  });
++
++  it('permite la creación interna tras aceptar la reserva', async () => {
++    await expect(repository.createChat('reservation-1')).resolves.toEqual({ id: 'chat-1' });
++  });
++});
+diff --git a/src/infrastructure/persistence/prisma/app/chat/chat.repository.ts b/src/infrastructure/persistence/prisma/app/chat/chat.repository.ts
+index ee73eef..113ebb8 100644
+--- a/src/infrastructure/persistence/prisma/app/chat/chat.repository.ts
++++ b/src/infrastructure/persistence/prisma/app/chat/chat.repository.ts
+@@ -1,4 +1,5 @@
+-import { Injectable } from '@nestjs/common';
++import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
++import { ContextType, ConversationType, ReservationStatus } from 'generated/prisma/client';
+ import { ChatmessagesInterface } from 'src/aplication/interfaces/app/chat/chatId.interface';
+ import { ChatInterfaceResponse } from 'src/aplication/interfaces/app/chat/chats.interface';
+ import { MessageInterface } from 'src/aplication/interfaces/app/chat/messages.inerface';
+@@ -348,45 +349,61 @@ export class PrismaChatRepository implements ChatRepository {
+     return;
+   }
+ 
+-  async createChat(reservationId: string) {
+-    const reservation = await prisma.reservation.findFirst({
++  // Un chat directo por reserva aceptada de conductor. No interviene en ReservationBus.
++  async createChat(reservationId: string, accountId?: string) {
++    const reservation = await prisma.reservation.findUnique({
+       where: { id: reservationId },
+       select: {
+         id: true,
+-        passenger: {
+-          select: {
+-            id: true,
+-          },
+-        },
++        status: true,
++        passenger: { select: { id: true, account_id: true } },
+         trip: {
+           select: {
+-            id: true,
+             driverId: true,
++            driver: { select: { user: { select: { account_id: true } } } },
+           },
+         },
+       },
+     });
+ 
+-    // Verificamos si ya existe la conversación
++    if (!reservation?.passenger || !reservation.trip) {
++      throw new NotFoundException('Reserva de conductor no encontrada');
++    }
++
++    // La ruta HTTP exige ser pasajero o conductor de esta reserva.
++    // El caso de uso interno, invocado tras aceptar, no necesita cuenta.
++    if (
++      accountId &&
++      accountId !== reservation.passenger.account_id &&
++      accountId !== reservation.trip.driver.user.account_id
++    ) {
++      throw new ForbiddenException('No perteneces a esta reserva');
++    }
++
++    if (reservation.status !== ReservationStatus.ACCEPTED) {
++      throw new ConflictException('La reserva todavía no ha sido aceptada');
++    }
++
+     const existing = await prisma.chat.findFirst({
+       where: {
+-        participants: {
+-          some: {
+-            userId: reservation?.passenger?.id,
+-            driverId: reservation?.trip?.driverId,
+-          }
+-        }
+-
++        contextType: ContextType.RESERVATION,
++        contextId: reservation.id,
+       },
+     });
+     if (existing) return existing;
+-    return prisma.message.create({
++
++    // Creación atómica de chat y participantes. Nunca crea mensajes ficticios.
++    return prisma.chat.create({
+       data: {
+-        chatId: "conversationId",
+-        content: "message",       // 🔥 obligatorio
+-        senderType: "DRIVER" /* ? 'DRIVER' : 'USER' */,
+-        senderUserId: reservation?.passenger?.id ?? null,
+-        senderDriverId: reservation?.trip?.driverId ?? null,
++        conversationType: ConversationType.DIRECT,
++        contextType: ContextType.RESERVATION,
++        contextId: reservation.id,
++        participants: {
++          create: [
++            { userId: reservation.passenger.id },
++            { driverId: reservation.trip.driverId },
++          ],
++        },
+       },
+     });
+   }
+diff --git a/src/presentation/rest/app/chat/chat.controller.ts b/src/presentation/rest/app/chat/chat.controller.ts
+index ff63f72..afb4eba 100644
+--- a/src/presentation/rest/app/chat/chat.controller.ts
++++ b/src/presentation/rest/app/chat/chat.controller.ts
+@@ -37,7 +37,7 @@ export class ChatController {
+     @ApiBearerAuth('access-token')
+     @Post()
+     async createChat(@CurrentAccount() account: any, @Body() dto: CreateChatDto) {
+-        return this.chatUseCase.createChat(dto.reservationId);
++        return this.chatUseCase.createChat(dto.reservationId, account.id);
+     }
+ 
+ 

@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnauthorizedException
 } from '@nestjs/common';
-import { DriverStatus, PaymentType } from 'generated/prisma/client';
+import { DriverStatus, PaymentType, Prisma, TripMode } from 'generated/prisma/client';
 import { CreatePaymentGatewayConfigDto, UpdatePaymentGatewayConfigDto } from 'src/aplication/dtos/admin/payment-gateway-config.dto';
 import { LogoUpdate, UpdateCompanyDtoAdm } from 'src/aplication/dtos/admin/company-admin.dto';
 import {
@@ -410,7 +410,10 @@ export class PrismaAdminRepository implements AdminRepository {
 
   async createRoutes(routes: CreateRouteDto[]) {
     return prisma.route.createMany({
-      data: routes,
+      data: routes.map((route) => ({
+        ...route,
+        allowBoth: route.tripMode === TripMode.BOTH,
+      })),
       skipDuplicates: true,
     });
   }
@@ -421,7 +424,10 @@ export class PrismaAdminRepository implements AdminRepository {
   async updateRoute(id: string, dto: any) {
     return prisma.route.update({
       where: { id },
-      data: dto,
+      data: {
+        ...dto,
+        ...(dto.tripMode && { allowBoth: dto.tripMode === TripMode.BOTH }),
+      },
     });
   }
 
@@ -433,12 +439,39 @@ export class PrismaAdminRepository implements AdminRepository {
     });
   }
 
-  async allRoutes(adminId: string, page: number, limit: number) {
+  async allRoutes(adminId: string, page: number, limit: number, filters: {
+    search?: string;
+    origin?: string;
+    destination?: string;
+    tripMode?: TripMode;
+    hasDriver?: boolean;
+  } = {}) {
 
     const skip = (page - 1) * limit;
+    const search = filters.search?.trim();
+    const origin = filters.origin?.trim();
+    const destination = filters.destination?.trim();
+    const where: Prisma.RouteWhereInput = {
+      ...(search && {
+        OR: [
+          { name: { contains: search, mode: 'insensitive' } },
+          { origin: { contains: search, mode: 'insensitive' } },
+          { destination: { contains: search, mode: 'insensitive' } },
+        ],
+      }),
+      ...(origin && { origin: { contains: origin, mode: 'insensitive' } }),
+      ...(destination && { destination: { contains: destination, mode: 'insensitive' } }),
+      ...(filters.tripMode && {
+        AND: filters.tripMode === TripMode.BOTH
+          ? [{ OR: [{ tripMode: TripMode.BOTH }, { allowBoth: true }] }]
+          : [{ tripMode: filters.tripMode }, { allowBoth: false }],
+      }),
+      ...(filters.hasDriver && { driverLinks: { some: {} } }),
+    };
 
     const [data, total] = await Promise.all([
       prisma.route.findMany({
+        where,
         select: {
           id: true,
           name: true,
@@ -450,7 +483,9 @@ export class PrismaAdminRepository implements AdminRepository {
           destinationLng: true,
           costPerSeat: true,
           active: true,
-          tripMode: true
+          tripMode: true,
+          allowBoth: true,
+          _count: { select: { driverLinks: true } },
         },
         skip,
         take: limit,
@@ -458,7 +493,7 @@ export class PrismaAdminRepository implements AdminRepository {
           createdAt: 'desc',
         },
       }),
-      prisma.route.count({})
+      prisma.route.count({ where })
     ])
 
     return {

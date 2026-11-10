@@ -17,7 +17,6 @@ import { useConnectMercadoPago } from "./hooks/useConnectMercadoPago";
 export default function PaymentsScreen() {
     const { data: driverData, isLoading } = useDriverMe();
     const { mutate, isPending } = useConnectMercadoPago(); // ✅ Hook de React Query
-
     // Simular datos de saldo (en producción vendrían del backend)
     const isConnected = Boolean(driverData?.driverProfile?.mpAccount?.id);
 
@@ -92,7 +91,7 @@ export default function PaymentsScreen() {
         <View style={styles.container}>
             <Header title="Pagos y Cobros" white={true} />
 
-            <ScrollView style={styles.scrollContainer}>
+            <ScrollView style={styles.scrollContainer} keyboardShouldPersistTaps="handled">
                 {/* Estado de conexión */}
                 <View style={styles.connectionSection}>
                     <Text style={styles.sectionTitle}>Estado de Cuenta</Text>

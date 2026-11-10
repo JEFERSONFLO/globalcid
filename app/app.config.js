@@ -31,6 +31,16 @@ export default ({ config }) => ({
     "expo-sqlite",
     "expo-status-bar",
     "expo-secure-store",
-    "expo-web-browser"
+    "expo-web-browser",
+    "./plugins/withHomeShortcuts",
+    "./plugins/withNotifeeMaven",
+    [
+      "expo-build-properties",
+      {
+        android: {
+          usesCleartextTraffic: true,
+        },
+      },
+    ],
   ]
 });

@@ -8,6 +8,7 @@ type RegistrationStep = Exclude<Step, "COMPLETED"> | "PROFILE_INITIAL";
 export type DriverModeDecision =
   | { type: "dashboard" }
   | { type: "registration"; step: RegistrationStep }
+  | { type: "verification" }
   | { type: "alert"; title: string; message: string };
 
 const registrationSteps: readonly RegistrationStep[] = [
@@ -27,11 +28,7 @@ export function getDriverModeDecision(
   }
 
   if (driver?.status === "Rejected") {
-    return {
-      type: "alert",
-      title: "Cuenta rechazada",
-      message: "Tu solicitud fue rechazada. Contacta soporte.",
-    };
+    return { type: "verification" };
   }
 
   if (driver?.status === "noaccount") {
@@ -39,11 +36,7 @@ export function getDriverModeDecision(
   }
 
   if (driver?.status === "Pending" && driver.step === "COMPLETED") {
-    return {
-      type: "alert",
-      title: "Cuenta pendiente",
-      message: "Tu cuenta aún está pendiente de aprobación.",
-    };
+    return { type: "verification" };
   }
 
   if (

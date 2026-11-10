@@ -11,4 +11,5 @@ export interface TripRequestInterface {
     estimatedArrival: string;
     passengerAvatar?: string
     createdAt: string
+    expiresAt?: string
 }

@@ -11,6 +11,10 @@ export class GaleryPhotosDto {
     @IsOptional()
     driverId?: string;
 
+    @IsOptional()
+    @IsString()
+    vehicleId?: string;
+
     @ApiProperty({
         description: 'URL pública de la foto a agregar',
         example: 'https://.../foto1.jpg',

@@ -14,6 +14,11 @@ export const api = axios.create({
     withCredentials: true,
 });
 
+const invalidatePrivateSession = () => {
+    clearPrivateSessionCache(queryClient);
+    queryClient.setQueryData(privateSessionQueryKeys.authSession, { ok: false });
+};
+
 api.interceptors.response.use(
     (response) => response,
     (error) => {
@@ -25,11 +30,7 @@ api.interceptors.response.use(
             path.includes("auth/logout");
 
         if (status === 401 && !isAuthContract) {
-            clearPrivateSessionCache(queryClient);
-            queryClient.setQueryData(
-                privateSessionQueryKeys.authSession,
-                { ok: false },
-            );
+            invalidatePrivateSession();
         }
         return Promise.reject(error);
     },
@@ -57,8 +58,12 @@ api.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
     config.headers.set("x-gc-csrf", response.data.token);
     config.headers.set("x-gc-csrf-panel", csrfPanel);
   } catch (error) {
-    // No session exists before login. Never ignore another kind of CSRF error.
-    if (!axios.isAxiosError(error) || error.response?.status !== 401) throw error;
+    // A 401 here means the cookie is missing or its session expired.
+    // Stop the mutation and return to login instead of sending it without CSRF.
+    if (axios.isAxiosError(error) && error.response?.status === 401) {
+      invalidatePrivateSession();
+    }
+    throw error;
   }
   return config;
 });

@@ -48,11 +48,10 @@ export function useAvatarPicker() {
         }
 
         result = await ImagePicker.launchImageLibraryAsync({
-          mediaTypes: ["images", "videos"],
+          mediaTypes: ["images"],
           allowsEditing: true,
           aspect: [8, 10],
-          quality: 1,
-          base64: true,
+          quality: 0.3,
         });
       } else if (option === "take") {
         const { granted } = await ImagePicker.requestCameraPermissionsAsync();
@@ -62,10 +61,10 @@ export function useAvatarPicker() {
         }
 
         result = await ImagePicker.launchCameraAsync({
+          mediaTypes: ["images"],
           allowsEditing: true,
           aspect: [1, 1],
           quality: 0.3,
-          base64: true,
         });
       } else if (option === "remove") {
         setProfileImage("");
@@ -76,13 +75,12 @@ export function useAvatarPicker() {
 
       if (!result.canceled && result.assets?.length) {
         const uri = result.assets[0].uri;
-
-        setProfileImage(uri);
         await updateAvatar({ avatar: uri });
+        setProfileImage(uri);
       }
     } catch (error) {
-      console.error("Error al seleccionar imagen:", error);
-      alert("Hubo un error al intentar seleccionar la imagen.");
+      const message = error instanceof Error ? error.message : "No se pudo actualizar la foto.";
+      alert(message === "File too large" ? "La foto supera el límite de 5 MB." : message);
     }
   };
   const initials = getInitials(data?.first_name, data?.last_name);

@@ -14,12 +14,27 @@ buildscript {
 
 allprojects {
   repositories {
+    maven { url "$rootDir/../node_modules/@notifee/react-native/android/libs" }
     google()
     mavenCentral()
     maven { url 'https://www.jitpack.io' }
-    maven { url "$rootDir/../node_modules/@notifee/react-native/android/libs" }
   }
 }
 
 apply plugin: "expo-root-project"
 apply plugin: "com.facebook.react.rootproject"
+
+subprojects { subproject ->
+  if (subproject.name in [
+    "expo-modules-core",
+    "react-native-gesture-handler",
+    "react-native-reanimated",
+    "react-native-screens",
+    "react-native-worklets",
+  ]) {
+    subproject.plugins.withId("com.android.library") {
+      subproject.android.externalNativeBuild.cmake.buildStagingDirectory =
+        new File(rootProject.projectDir, ".cxx/${subproject.name}")
+    }
+  }
+}

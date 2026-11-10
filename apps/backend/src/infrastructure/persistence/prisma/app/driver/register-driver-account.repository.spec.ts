@@ -12,11 +12,11 @@ const mockPrisma = {
     findFirst: jest.fn(),
     update: jest.fn(),
   },
-  driverProfile: { create: jest.fn(), update: jest.fn() },
-  driverFace: { create: jest.fn(), findMany: jest.fn() },
+  driverProfile: { create: jest.fn(), update: jest.fn(), updateMany: jest.fn() },
+  driverFace: { create: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn() },
   vehicle: { create: jest.fn(), findFirst: jest.fn() },
-  vehicleDocument: { create: jest.fn(), findMany: jest.fn() },
-  vehiclePhoto: { create: jest.fn(), findMany: jest.fn() },
+  vehicleDocument: { create: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn() },
+  vehiclePhoto: { create: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), update: jest.fn() },
   $transaction: jest.fn(async (callback: (tx: typeof mockTx) => unknown) => callback(mockTx)),
 };
 
@@ -51,7 +51,10 @@ describe('RegisterDriverDtoAccount', () => {
 
 describe('PrismaRegisterDriverAccountRepository registration', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    jest.resetAllMocks();
+    mockPrisma.driverFace.findFirst.mockResolvedValue(null);
+    mockPrisma.vehicleDocument.findFirst.mockResolvedValue(null);
+    mockPrisma.vehiclePhoto.findFirst.mockResolvedValue(null);
     mockPrisma.$transaction.mockImplementation(async callback => callback(mockTx));
     mockTx.user.findFirst.mockResolvedValue({
       id: 'user-1',
@@ -189,6 +192,35 @@ describe('PrismaRegisterDriverAccountRepository registration', () => {
     await repository.uploadDocumentVehicle({ driverId: 'account-1', type: 'SOAT' } as any);
 
     expect(mockPrisma.driverProfile.update).toHaveBeenCalledTimes(updates);
+  });
+
+  it('replaces a rejected vehicle document without duplicating it', async () => {
+    mockPrisma.user.findFirst.mockReset().mockResolvedValue({
+      id: 'user-1', is_driver: true,
+      driverProfile: { id: 'driver-1', vehicles: [{ id: 'vehicle-1' }] },
+      account: { status: 'Active' },
+    });
+    mockPrisma.vehicle.findFirst.mockResolvedValue({ id: 'vehicle-1' });
+    mockPrisma.vehicleDocument.findFirst.mockResolvedValue({
+      id: 'doc-rejected', status: 'Rejected', type: 'SOAT',
+    });
+    mockPrisma.vehicleDocument.update.mockResolvedValue({ id: 'doc-rejected', status: 'Pending' });
+    mockPrisma.vehicleDocument.findMany.mockResolvedValue([{ type: 'SOAT' }]);
+    const repository = new PrismaRegisterDriverAccountRepository({} as any, {} as any, {} as any);
+
+    await repository.uploadDocumentVehicle({
+      driverId: 'account-1', vehicleId: 'vehicle-1', type: 'SOAT', fileUrl: 's3://private/new.jpg',
+    } as any);
+
+    expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith({
+      where: { ownerId: 'driver-1', id: 'vehicle-1' },
+    });
+    expect(mockPrisma.vehicleDocument.create).not.toHaveBeenCalled();
+    expect(mockPrisma.vehicleDocument.update).toHaveBeenCalledWith({
+      where: { id: 'doc-rejected' },
+      data: expect.objectContaining({ status: 'Pending', rejectionReason: null, fileUrl: 's3://private/new.jpg' }),
+    });
+    expect(mockPrisma.driverProfile.updateMany).toHaveBeenCalled();
   });
 
   it.each([

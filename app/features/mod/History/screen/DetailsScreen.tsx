@@ -163,7 +163,7 @@ const TripDetailsScreen = () => {
 
               <View style={styles.passengerCredits}>
                 <Text style={styles.creditsText}>
-                  {passenger.credits} créditos
+                  Tarifa: S/ {Number(passenger.credits ?? 0).toFixed(2)}
                 </Text>
                 <TouchableOpacity
                   style={styles.chatButton}

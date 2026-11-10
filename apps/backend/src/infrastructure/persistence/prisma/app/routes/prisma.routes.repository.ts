@@ -10,7 +10,7 @@ export class PrismaRouteRepository {
                 active: true,
                 ...(type
                     ? {
-                        OR: [{ tripMode: type }, { allowBoth: true }],
+                        OR: [{ tripMode: type }, { tripMode: 'BOTH' }, { allowBoth: true }],
                     }
                     : {}),
             },

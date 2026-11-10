@@ -57,6 +57,14 @@ export class DriverUseCase {
     return this.DriverTripRepository.historyTrip(accountId, filters);
   }
 
+  async currentFarePerSeat(accountId: string) {
+    return this.DriverTripRepository.currentFarePerSeat(accountId);
+  }
+
+  async setFarePerSeat(accountId: string, farePerSeat: number) {
+    return this.DriverTripRepository.setFarePerSeat(accountId, farePerSeat);
+  }
+
   async driverValid(accountId: string) {
     return this.DriverTripRepository.driverValid(accountId);
   }

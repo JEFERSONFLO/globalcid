@@ -9,6 +9,7 @@ interface ChatsListProps {
   onRefresh?: () => void;
   refreshing?: boolean;
   userType?: "driver" | "passenger";
+  onEndReached?: () => void;
 }
 
 const ChatsList: React.FC<ChatsListProps> = ({
@@ -16,24 +17,21 @@ const ChatsList: React.FC<ChatsListProps> = ({
   onPressItem,
   onRefresh,
   refreshing = false,
+  onEndReached,
 }) => {
   return (
     <FlatList
       data={data}
       renderItem={({ item }) => (
-        <ChatItem
-          {...item}
-          onPress={() => onPressItem?.(item)}
-        />
+        <ChatItem {...item} onPress={() => onPressItem?.(item)} />
       )}
       keyExtractor={(item) => item.id}
       contentContainerStyle={styles.listContainer}
+      onEndReached={onEndReached}
+      onEndReachedThreshold={0.4}
       refreshControl={
         onRefresh ? (
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={onRefresh}
-          />
+          <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
         ) : undefined
       }
     />

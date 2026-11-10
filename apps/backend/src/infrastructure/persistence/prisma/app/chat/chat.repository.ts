@@ -1,28 +1,72 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { ContextType, ConversationType, ReservationStatus } from 'generated/prisma/client';
 import { ChatmessagesInterface } from 'src/aplication/interfaces/app/chat/chatId.interface';
 import { ChatInterfaceResponse } from 'src/aplication/interfaces/app/chat/chats.interface';
 import { MessageInterface } from 'src/aplication/interfaces/app/chat/messages.inerface';
 import { ChatRepository } from 'src/domain/repositories/app/chat/chat.repository';
 import { PrismaNotificationRepository } from '../notification/notification.repository';
 import { FirebaseService } from 'src/infrastructure/firebase/firebase.service';
+import { ObjectStorageService } from 'src/infrastructure/object-storage/object-storage.service';
 import { PresenceService } from 'src/infrastructure/services/socket/presence.service';
 import { prisma } from 'src/lib/prisma';
 
 @Injectable()
 export class PrismaChatRepository implements ChatRepository {
+  static readonly CLOSED_CHAT_MESSAGE = 'Este chat ha finalizado debido a que el viaje concluyó';
 
   constructor(
     /* private readonly notificationRepository: PrismaNotificationRepository, */
     private readonly firebaseService: FirebaseService,
-  ) { }
-  async findAll(query: any): Promise<any> { }
+    private readonly objectStorage: ObjectStorageService,
+  ) {}
+  async findAll(query: any): Promise<any> {}
+
+  async countUnreadByUser(accountId: string): Promise<number> {
+    const account = await prisma.user.findFirst({
+      where: { account_id: accountId },
+      select: { id: true, driverProfile: { select: { id: true } } },
+    });
+    if (!account) return 0;
+
+    return prisma.message.count({
+      where: {
+        read: false,
+        chat: { participants: { some: { userId: account.id } } },
+        senderUserId: null,
+        ...(account.driverProfile?.id ? { senderDriverId: { not: account.driverProfile.id } } : {}),
+      },
+    });
+  }
+
+  async countUnreadByDriver(accountId: string): Promise<number> {
+    const account = await prisma.user.findFirst({
+      where: { account_id: accountId },
+      select: { driverProfile: { select: { id: true } } },
+    });
+    const driverId = account?.driverProfile?.id;
+    if (!driverId) return 0;
+
+    return prisma.message.count({
+      where: {
+        read: false,
+        chat: { participants: { some: { driverId } } },
+        OR: [{ senderDriverId: null }, { senderDriverId: { not: driverId } }],
+      },
+    });
+  }
 
   async findAllByUser(
     accountId: string,
     search?: string,
     presenceService?: PresenceService,
+    page: number = 1,
+    limit: number = 10,
   ): Promise<any[]> {
-
     const account = await prisma.user.findFirst({
       where: { account_id: accountId },
       select: {
@@ -34,18 +78,19 @@ export class PrismaChatRepository implements ChatRepository {
 
     if (!account) return [];
 
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(10, Math.max(1, limit));
+
     const participants = await prisma.participant.findMany({
       where: {
-        OR: [
-          { userId: account.id },
-          { driverId: account.driverProfile?.id || undefined },
-        ],
+        OR: [{ userId: account.id }, { driverId: account.driverProfile?.id || undefined }],
       },
       include: {
         chat: {
           include: {
             messages: {
               orderBy: { createdAt: 'desc' },
+              take: 1,
               select: {
                 id: true,
                 content: true,
@@ -96,82 +141,107 @@ export class PrismaChatRepository implements ChatRepository {
           },
         },
       },
+      orderBy: { chat: { updatedAt: 'desc' } },
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
     });
 
-    const response = participants.map((p) => {
-      const chat = p.chat;
-      const lastMessage = chat.messages[0];
+    const response = await Promise.all(
+      participants.map(async p => {
+        const chat = p.chat;
+        const lastMessage = chat.messages[0];
 
-      const other = chat.participants.find((x) => {
-        const isMeUser = x.userId === account.id;
-        const isMeDriver = x.driverId === account.driverProfile?.id;
-        return !isMeUser && !isMeDriver;
-      });
+        const other = chat.participants.find(x => {
+          const isMeUser = x.userId === account.id;
+          const isMeDriver = x.driverId === account.driverProfile?.id;
+          return !isMeUser && !isMeDriver;
+        });
 
-      let name = 'Chat';
-      let avatar = '';
-      let phone = '';
-      let otherAccountId: string | null = null;
-      let driverId: string | null = null;
-      let userId: string | null = null;
+        let name = 'Chat';
+        let avatar = '';
+        let phone = '';
+        let otherAccountId: string | null = null;
+        let driverId: string | null = null;
+        let userId: string | null = null;
 
-      // ===============================
-      // 🔥 USER
-      // ===============================
-      if (other?.user) {
-        name = `${other.user.first_name} ${other.user.last_name}`;
-        avatar = other.user.avatar || '';
-        phone = other.user.account?.phone || '';
-        otherAccountId = other.user.account?.id ?? null;
-        userId = other.user.account?.id ?? null;
-      }
+        // ===============================
+        // 🔥 USER
+        // ===============================
+        if (other?.user) {
+          name = `${other.user.first_name} ${other.user.last_name}`;
+          avatar = other.user.avatar || '';
+          phone = other.user.account?.phone || '';
+          otherAccountId = other.user.account?.id ?? null;
+          userId = other.user.account?.id ?? null;
+        }
 
-      // ===============================
-      // 🔥 DRIVER
-      // ===============================
-      if (other?.driver) {
-        name = other.driver.alias || 'Driver';
-        avatar = other.driver.avatar || '';
-        phone = other.driver.user?.account?.phone || '';
-        otherAccountId = other.driver.user?.account?.id ?? null;
-        driverId = other.driver.user?.account?.id ?? null;
-      }
+        // ===============================
+        // 🔥 DRIVER
+        // ===============================
+        if (other?.driver) {
+          name = other.driver.alias || 'Driver';
+          avatar = other.driver.avatar || other.driver.user?.avatar || '';
+          phone = other.driver.user?.account?.phone || '';
+          otherAccountId = other.driver.user?.account?.id ?? null;
+          driverId = other.driver.user?.account?.id ?? null;
+        }
 
-      // ===============================
-      // 🔢 UNREAD COUNT
-      // ===============================
-      const unreadCount = chat.messages.filter((msg) => {
-        const isFromMe =
-          msg.senderUserId === account.id ||
-          msg.senderDriverId === account.driverProfile?.id;
-        return !isFromMe && !msg.read;
-      }).length;
+        // ===============================
+        // 🔢 UNREAD COUNT
+        // ===============================
+        const unreadCount = await prisma.message.count({
+          where: {
+            chatId: chat.id,
+            read: false,
+            ...(p.userId === account.id
+              ? {
+                  senderUserId: null,
+                  ...(account.driverProfile?.id
+                    ? { senderDriverId: { not: account.driverProfile.id } }
+                    : {}),
+                }
+              : {
+                  OR: [
+                    { senderDriverId: null },
+                    { senderDriverId: { not: account.driverProfile!.id } },
+                  ],
+                }),
+          },
+        });
 
-      // ===============================
-      // 🔥 ONLINE STATUS
-      // ===============================
-      const isOnline =
-        presenceService?.isUserOnline(otherAccountId || '') ?? false;
+        const lastMessageIsMine = Boolean(
+          lastMessage &&
+          (lastMessage.senderUserId === account.id ||
+            lastMessage.senderDriverId === account.driverProfile?.id),
+        );
 
-      return {
-        id: chat.id,
-        name,
-        lastMessage: lastMessage?.content ?? 'Sin mensajes',
-        time: lastMessage?.createdAt?.toISOString() ?? '',
-        unread: unreadCount,
-        avatar,
-        phone,
-        online: isOnline,
-        driverId,
-        userId,
-      };
-    });
+        // ===============================
+        // 🔥 ONLINE STATUS
+        // ===============================
+        const isOnline = presenceService?.isUserOnline(otherAccountId || '') ?? false;
+        const lifecycle = await this.getChatLifecycle(chat.id);
+
+        return {
+          id: chat.id,
+          name,
+          lastMessage: lastMessage?.content ?? 'Sin mensajes',
+          time: lastMessage?.createdAt?.toISOString() ?? '',
+          unread: unreadCount,
+          lastMessageIsMine,
+          lastMessageRead: lastMessage?.read ?? false,
+          avatar: await this.resolveAvatar(avatar),
+          phone,
+          online: isOnline,
+          driverId,
+          userId,
+          ...lifecycle,
+        };
+      }),
+    );
 
     if (search) {
       const lower = search.toLowerCase();
-      return response.filter((c) =>
-        c.name.toLowerCase().includes(lower),
-      );
+      return response.filter(c => c.name.toLowerCase().includes(lower));
     }
 
     return response;
@@ -191,15 +261,12 @@ export class PrismaChatRepository implements ChatRepository {
     // Buscar todos los chats donde participa
     const myParticipants = await prisma.participant.findMany({
       where: {
-        OR: [
-          { userId: account.id },
-          { driverId: account.driverProfile?.id || undefined },
-        ],
+        OR: [{ userId: account.id }, { driverId: account.driverProfile?.id || undefined }],
       },
       select: { chatId: true },
     });
 
-    const chatIds = myParticipants.map((p) => p.chatId);
+    const chatIds = myParticipants.map(p => p.chatId);
     if (!chatIds.length) return [];
 
     // Buscar todos los otros participantes en esos chats
@@ -207,10 +274,7 @@ export class PrismaChatRepository implements ChatRepository {
       where: {
         chatId: { in: chatIds },
         NOT: {
-          OR: [
-            { userId: account.id },
-            { driverId: account.driverProfile?.id || undefined },
-          ],
+          OR: [{ userId: account.id }, { driverId: account.driverProfile?.id || undefined }],
         },
       },
       include: {
@@ -241,152 +305,259 @@ export class PrismaChatRepository implements ChatRepository {
 
     return Array.from(accountIds);
   }
-  async findAllByDriver(driverId: string, search?: string, presenceService?: PresenceService,) {
-    /*  const account = await prisma.user.findFirst({
-       where: { account_id: driverId },
-       select: { id: true, driverProfile: { select: { id: true } } },
-     });
- 
-     if (!account) return [];
- 
-     const chats = await prisma.driverProfile.findMany({
-       where: { id: account.driverProfile?.id },
-       select: {
-         chatsAsDriver: {
-           select: {
-             id: true,
-             driver: {
-               select: {
-                 id: true,
-                 alias: true,
-                 avatar: true,
-                 user: {
-                   select: {
-                     first_name: true,
-                     last_name: true,
-                     avatar: true,
-                     account: {
-                       select: {
-                         id: true,
-                       },
-                     },
-                   },
-                 },
-               },
-             },
-             user: {
-               select: {
-                 id: true,
-                 first_name: true,
-                 last_name: true,
-                 avatar: true,
-                 account: {
-                   select: {
-                     id: true,
-                     phone: true,
-                   },
-                 },
-               },
-             },
-             messages: {
-               orderBy: { createdAt: 'desc' },
-               select: {
-                 id: true,
-                 content: true,
-                 createdAt: true,
-                 read: true,
-                 senderUser: {
-                   select: {
-                     id: true,
-                   },
-                 },
-               },
-             },
-           },
-         },
-       },
-     });
- 
-     
-     let response: ChatInterfaceResponse[] =
-       chats[0]?.chatsAsDriver.map((chat) => {
-         const passengerUser = chat.user;
-         const lastMessage = chat.messages[0];
-         const unreadCount = chat.messages.filter(
-           (m) => !m.read && m.senderUser,
-         ).length;
- 
-         const passengerId = passengerUser?.account?.id;
-         const isOnline =
-           presenceService?.isUserOnline(passengerId) ?? false;
-         return {
-           id: chat.id,
-           name: passengerUser
-             ? `${passengerUser.first_name} ${passengerUser.last_name}`
-             : 'Desconocido',
-           position: undefined,
-           lastMessage: lastMessage?.content ?? 'Sin Mensajes',
-           time: lastMessage?.createdAt.toISOString() ?? '',
-           unread: unreadCount,
-           avatar: passengerUser?.avatar ?? '',
-           driverId: chat.driver?.user.account.id,
-           passengerId: chat.user.account.id,
-           phone: passengerUser.account.phone,
-           online: isOnline,
-         };
-       }) ?? [];
- 
-    
-     if (search) {
-       const lowerSearch = search.toLowerCase();
-       response = response.filter((chat) => {
-         const name = chat.name.toLowerCase();
-         return name.includes(lowerSearch);
-       });
-     }
-  */
-    return;
+  async findAllByDriver(
+    driverAccountId: string,
+    search?: string,
+    presenceService?: PresenceService,
+    page: number = 1,
+    limit: number = 10,
+  ): Promise<any[]> {
+    const account = await prisma.user.findFirst({
+      where: { account_id: driverAccountId },
+      select: {
+        id: true,
+        account_id: true,
+        driverProfile: { select: { id: true } },
+      },
+    });
+
+    const driverProfileId = account?.driverProfile?.id;
+    if (!account || !driverProfileId) return [];
+
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(10, Math.max(1, limit));
+
+    const participants = await prisma.participant.findMany({
+      where: { driverId: driverProfileId },
+      include: {
+        chat: {
+          include: {
+            messages: {
+              orderBy: { createdAt: 'desc' },
+              take: 1,
+              select: {
+                id: true,
+                content: true,
+                createdAt: true,
+                read: true,
+                senderUserId: true,
+                senderDriverId: true,
+              },
+            },
+            participants: {
+              include: {
+                user: {
+                  select: {
+                    first_name: true,
+                    last_name: true,
+                    avatar: true,
+                    account_id: true,
+                    account: {
+                      select: {
+                        id: true,
+                        phone: true,
+                      },
+                    },
+                  },
+                },
+                driver: {
+                  select: {
+                    alias: true,
+                    avatar: true,
+                    user: {
+                      select: {
+                        first_name: true,
+                        last_name: true,
+                        avatar: true,
+                        account_id: true,
+                        account: {
+                          select: {
+                            id: true,
+                            phone: true,
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { chat: { updatedAt: 'desc' } },
+      skip: (safePage - 1) * safeLimit,
+      take: safeLimit,
+    });
+
+    const response = await Promise.all(
+      participants.map(async participant => {
+        const chat = participant.chat;
+        const lastMessage = chat.messages[0];
+        const other = chat.participants.find(item => item.id !== participant.id);
+
+        let name = 'Chat';
+        let avatar = '';
+        let phone = '';
+        let otherAccountId: string | null = null;
+        let passengerId: string | null = null;
+
+        if (other?.user) {
+          name = `${other.user.first_name} ${other.user.last_name}`;
+          avatar = other.user.avatar || '';
+          phone = other.user.account?.phone || '';
+          otherAccountId = other.user.account?.id ?? null;
+          passengerId = other.user.account?.id ?? null;
+        } else if (other?.driver) {
+          name = other.driver.alias || 'Driver';
+          avatar = other.driver.avatar || other.driver.user?.avatar || '';
+          phone = other.driver.user?.account?.phone || '';
+          otherAccountId = other.driver.user?.account?.id ?? null;
+        }
+
+        const unreadCount = await prisma.message.count({
+          where: {
+            chatId: chat.id,
+            read: false,
+            OR: [{ senderDriverId: null }, { senderDriverId: { not: driverProfileId } }],
+          },
+        });
+
+        const online = presenceService?.isUserOnline(otherAccountId || '') ? 'online' : 'offline';
+        const lifecycle = await this.getChatLifecycle(chat.id);
+
+        return {
+          id: chat.id,
+          name,
+          lastMessage: lastMessage?.content ?? 'Sin mensajes',
+          time: lastMessage?.createdAt?.toISOString() ?? '',
+          unread: unreadCount,
+          lastMessageIsMine: lastMessage?.senderDriverId === driverProfileId,
+          lastMessageRead: lastMessage?.read ?? false,
+          avatar: await this.resolveAvatar(avatar),
+          phone,
+          online,
+          driverId: account.account_id,
+          userId: passengerId,
+          passengerId,
+          ...lifecycle,
+        };
+      }),
+    );
+
+    if (search) {
+      const lower = search.toLowerCase();
+      return response.filter(chat => chat.name.toLowerCase().includes(lower));
+    }
+
+    return response;
   }
 
-  async createChat(reservationId: string) {
-    const reservation = await prisma.reservation.findFirst({
+  private async resolveAvatar(value: string): Promise<string> {
+    if (!value) return '';
+    return this.objectStorage.resolveLocator(value);
+  }
+
+  async getChatLifecycle(chatId: string): Promise<{
+    canWrite: boolean;
+    closedMessage: string | null;
+  }> {
+    const chat = await prisma.chat.findFirst({
+      where: { id: chatId },
+      select: { contextType: true, contextId: true },
+    });
+
+    if (!chat?.contextId) {
+      return { canWrite: true, closedMessage: null };
+    }
+
+    let closed = false;
+    if (chat.contextType === ContextType.RESERVATION) {
+      const reservation = await prisma.reservation.findUnique({
+        where: { id: chat.contextId },
+        select: {
+          status: true,
+          used: true,
+          rideStatus: true,
+          trip: { select: { status: true } },
+        },
+      });
+      closed = Boolean(
+        reservation &&
+        (reservation.trip?.status === 'Completed' ||
+          reservation.trip?.status === 'Canceled' ||
+          reservation.rideStatus === 'DROPPED_OFF' ||
+          reservation.used === 'COMPLETED' ||
+          reservation.used === 'CANCELED' ||
+          reservation.used === 'REJECTED' ||
+          reservation.status === 'DENIED' ||
+          reservation.status === 'REJECTED'),
+      );
+    } else if (chat.contextType === ContextType.TRIP) {
+      const trip = await prisma.trip.findUnique({
+        where: { id: chat.contextId },
+        select: { status: true },
+      });
+      closed = trip?.status === 'Completed' || trip?.status === 'Canceled';
+    }
+
+    return {
+      canWrite: !closed,
+      closedMessage: closed ? PrismaChatRepository.CLOSED_CHAT_MESSAGE : null,
+    };
+  }
+  // Un chat directo por reserva aceptada de conductor. No interviene en ReservationBus.
+  async createChat(reservationId: string, accountId?: string) {
+    const reservation = await prisma.reservation.findUnique({
       where: { id: reservationId },
       select: {
         id: true,
-        passenger: {
-          select: {
-            id: true,
-          },
-        },
+        status: true,
+        passenger: { select: { id: true, account_id: true } },
         trip: {
           select: {
-            id: true,
             driverId: true,
+            driver: { select: { user: { select: { account_id: true } } } },
           },
         },
       },
     });
 
-    // Verificamos si ya existe la conversación
+    if (!reservation?.passenger || !reservation.trip) {
+      throw new NotFoundException('Reserva de conductor no encontrada');
+    }
+
+    // La ruta HTTP exige ser pasajero o conductor de esta reserva.
+    // El caso de uso interno, invocado tras aceptar, no necesita cuenta.
+    if (
+      accountId &&
+      accountId !== reservation.passenger.account_id &&
+      accountId !== reservation.trip.driver.user.account_id
+    ) {
+      throw new ForbiddenException('No perteneces a esta reserva');
+    }
+
+    if (reservation.status !== ReservationStatus.ACCEPTED) {
+      throw new ConflictException('La reserva todavía no ha sido aceptada');
+    }
+
     const existing = await prisma.chat.findFirst({
       where: {
-        participants: {
-          some: {
-            userId: reservation?.passenger?.id,
-            driverId: reservation?.trip?.driverId,
-          }
-        }
-
+        contextType: ContextType.RESERVATION,
+        contextId: reservation.id,
       },
     });
     if (existing) return existing;
-    return prisma.message.create({
+
+    // Creación atómica de chat y participantes. Nunca crea mensajes ficticios.
+    return prisma.chat.create({
       data: {
-        chatId: "conversationId",
-        content: "message",       // 🔥 obligatorio
-        senderType: "DRIVER" /* ? 'DRIVER' : 'USER' */,
-        senderUserId: reservation?.passenger?.id ?? null,
-        senderDriverId: reservation?.trip?.driverId ?? null,
+        conversationType: ConversationType.DIRECT,
+        contextType: ContextType.RESERVATION,
+        contextId: reservation.id,
+        participants: {
+          create: [{ userId: reservation.passenger.id }, { driverId: reservation.trip.driverId }],
+        },
       },
     });
   }
@@ -406,11 +577,13 @@ export class PrismaChatRepository implements ChatRepository {
       },
     });
 
-    return participants.map((p) => {
-      if (p.user?.account_id) return p.user.account_id;
-      if (p.driver?.user?.account_id) return p.driver.user.account_id;
-      return null;
-    }).filter(Boolean) as string[];
+    return participants
+      .map(p => {
+        if (p.user?.account_id) return p.user.account_id;
+        if (p.driver?.user?.account_id) return p.driver.user.account_id;
+        return null;
+      })
+      .filter(Boolean) as string[];
   }
   async sendMessage(senderAccountId: string, data: { chatId: string; content: string }) {
     // 🔥 obtener usuario + driver
@@ -430,18 +603,28 @@ export class PrismaChatRepository implements ChatRepository {
       throw new Error('Usuario no encontrado');
     }
 
-    // 🔒 VALIDACIÓN REAL (🔥 AQUÍ ESTÁ LA CLAVE)
-    const isAllowed = await this.isUserInChat(
-      senderAccountId,
-      data.chatId,
-    );
+    // El rol del remitente se obtiene del Participant de este chat. Tener un
+    // perfil de conductor no implica que la cuenta escriba como conductor.
+    const senderParticipant = await prisma.participant.findFirst({
+      where: {
+        chatId: data.chatId,
+        OR: [{ userId: account.id }, { driverId: account.driverProfile?.id || undefined }],
+      },
+      select: { userId: true, driverId: true },
+    });
 
-    if (!isAllowed) {
+    if (!senderParticipant) {
       throw new Error('No autorizado para este chat');
     }
 
-    // 🔥 detectar tipo sender
-    const isDriver = !!account.driverProfile?.id;
+    const lifecycle = await this.getChatLifecycle(data.chatId);
+    if (!lifecycle.canWrite) {
+      throw new ForbiddenException(lifecycle.closedMessage!);
+    }
+
+    const isDriver = Boolean(
+      senderParticipant.driverId && senderParticipant.driverId === account.driverProfile?.id,
+    );
 
     // 🔥 crear mensaje
     const createdMessage = await prisma.message.create({
@@ -481,32 +664,47 @@ export class PrismaChatRepository implements ChatRepository {
 
       if (!receiverAccountId || receiverAccountId === senderAccountId) continue;
 
-      const token = await this.getActiveTokenForAccount(receiverAccountId);
-      if (!token) continue;
+      const tokens = await this.getActiveTokensForAccount(receiverAccountId);
+      if (!tokens.length) continue;
 
-      const link = `app://chat/${data.chatId}`;
+      const senderName = `${account.first_name} ${account.last_name}`.trim();
+      const avatar = await this.resolveAvatar(account.avatar || '');
 
-      await this.firebaseService.sendNotificationToDevice(token, {
-        notification: {
-          title: `${account.first_name} ${account.last_name}`,
-          body: data.content,
-        },
-        data: {
-          chatId: data.chatId,
-          senderType: isDriver ? 'DRIVER' : 'USER',
-          avatar: account.avatar || '',
-          link,
-        },
-      });
+      for (const token of tokens) {
+        await this.firebaseService.sendNotificationToDevice(token, {
+          data: {
+            type: 'chat',
+            chatId: data.chatId,
+            senderType: isDriver ? 'DRIVER' : 'USER',
+            senderAccountId: account.account_id,
+            senderName: senderName || 'Usuario',
+            avatar,
+            message: data.content,
+          },
+          android: { priority: 'high' },
+        });
+      }
     }
 
     return createdMessage;
   }
 
   // 🔎 helper para obtener token activo de una cuenta
-  private async getActiveTokenForAccount(
-    accountId: string,
-  ): Promise<string | null> {
+  private async getActiveTokensForAccount(accountId: string): Promise<string[]> {
+    const user = await prisma.user.findFirst({
+      where: { account_id: accountId },
+      select: {
+        fcmTokens: {
+          orderBy: { createdAt: 'desc' },
+          select: { token: true },
+        },
+      },
+    });
+    const registeredTokens = Array.from(
+      new Set((user?.fcmTokens ?? []).map(item => item.token).filter(Boolean)),
+    );
+    if (registeredTokens.length) return registeredTokens;
+
     const session = await prisma.session.findFirst({
       where: {
         account_id: accountId,
@@ -516,7 +714,7 @@ export class PrismaChatRepository implements ChatRepository {
       select: { token: true },
     });
 
-    return session?.token ?? null;
+    return session?.token ? [session.token] : [];
   }
 
   // 🔎 helper para obtener tokens activos de un usuario
@@ -524,161 +722,197 @@ export class PrismaChatRepository implements ChatRepository {
   async myMessages(userId: string, data: ChatmessagesInterface) {
     const account = await prisma.user.findFirst({
       where: { account_id: userId },
+      select: { id: true },
     });
 
     if (!account) {
-      throw new Error('Usuario no encontrado');
+      throw new NotFoundException('Usuario no encontrado');
     }
 
-    const chatsUser = await prisma.chat.findFirst({
-      where: { id: data.conversationId },
+    // La conversación solo se consulta si la cuenta participa como usuario.
+    const chat = await prisma.chat.findFirst({
+      where: {
+        id: data.conversationId,
+        participants: { some: { userId: account.id } },
+      },
       select: {
+        participants: {
+          select: { userId: true, driverId: true },
+        },
         messages: {
+          orderBy: { createdAt: 'asc' },
           select: {
             id: true,
             senderType: true,
-            receiverType: true,
+            senderUserId: true,
+            senderDriverId: true,
             content: true,
             read: true,
+            delivered: true,
             createdAt: true,
-            receiverDriver: { select: { id: true } },
-            receiverUser: { select: { id: true } },
           },
         },
       },
     });
 
-    // Separar mensajes enviados y recibidos
-    const sentMessages = chatsUser?.messages.filter(
-      (msg) => msg.senderType === 'USER' && msg.receiverType === 'DRIVER',
-    );
+    if (!chat) {
+      throw new NotFoundException('Conversación no encontrada');
+    }
 
-    const receivedMessages = chatsUser?.messages.filter(
-      (msg) => msg.senderType === 'DRIVER' && msg.receiverType === 'USER',
-    );
+    const receiverDriverId =
+      chat.participants.find(participant => participant.driverId)?.driverId ?? null;
+    const mapMessage = (message: (typeof chat.messages)[number]) => {
+      const isMine = message.senderUserId === account.id;
+      return {
+        ...message,
+        receiverType: isMine ? 'DRIVER' : 'USER',
+        receiverDriver: isMine && receiverDriverId ? { id: receiverDriverId } : null,
+        receiverUser: !isMine ? { id: account.id } : null,
+      };
+    };
 
     return {
-      sentMessages,
-      receivedMessages,
+      sentMessages: chat.messages
+        .filter(message => message.senderUserId === account.id)
+        .map(mapMessage),
+      receivedMessages: chat.messages
+        .filter(message => message.senderUserId !== account.id)
+        .map(mapMessage),
     };
   }
 
-  async myMessagesDriver(driverId: string, data: ChatmessagesInterface) {
+  async myMessagesDriver(driverAccountId: string, data: ChatmessagesInterface) {
     const account = await prisma.user.findFirst({
-      where: { account_id: driverId },
+      where: { account_id: driverAccountId },
+      select: {
+        driverProfile: { select: { id: true } },
+      },
     });
 
-    if (!account) {
-      throw new Error('Conductor no encontrado');
+    const driverProfileId = account?.driverProfile?.id;
+    if (!account || !driverProfileId) {
+      throw new NotFoundException('Perfil de conductor no encontrado');
     }
 
-    const chatsDriver = await prisma.chat.findFirst({
-      where: { id: data.conversationId },
+    // La conversación solo se consulta si la cuenta participa como conductor.
+    const chat = await prisma.chat.findFirst({
+      where: {
+        id: data.conversationId,
+        participants: { some: { driverId: driverProfileId } },
+      },
       select: {
+        participants: {
+          select: { userId: true, driverId: true },
+        },
         messages: {
+          orderBy: { createdAt: 'asc' },
           select: {
             id: true,
             senderType: true,
-            receiverType: true,
+            senderUserId: true,
+            senderDriverId: true,
             content: true,
             read: true,
+            delivered: true,
             createdAt: true,
-            receiverDriver: { select: { id: true } },
-            receiverUser: { select: { id: true } },
           },
         },
       },
     });
 
-    if (!chatsDriver) {
-      throw new Error('Conversación no encontrada');
+    if (!chat) {
+      throw new NotFoundException('Conversación no encontrada');
     }
 
-    // Para el driver:
-    const sentMessages = chatsDriver.messages.filter(
-      (msg) => msg.senderType === 'DRIVER' && msg.receiverType === 'USER',
-    );
-
-    const receivedMessages = chatsDriver.messages.filter(
-      (msg) => msg.senderType === 'USER' && msg.receiverType === 'DRIVER',
-    );
+    const receiverUserId =
+      chat.participants.find(participant => participant.userId)?.userId ?? null;
+    const mapMessage = (message: (typeof chat.messages)[number]) => {
+      const isMine = message.senderDriverId === driverProfileId;
+      return {
+        ...message,
+        receiverType: isMine ? 'USER' : 'DRIVER',
+        receiverDriver: !isMine ? { id: driverProfileId } : null,
+        receiverUser: isMine && receiverUserId ? { id: receiverUserId } : null,
+      };
+    };
 
     return {
-      sentMessages,
-      receivedMessages,
+      sentMessages: chat.messages
+        .filter(message => message.senderDriverId === driverProfileId)
+        .map(mapMessage),
+      receivedMessages: chat.messages
+        .filter(message => message.senderDriverId !== driverProfileId)
+        .map(mapMessage),
     };
   }
 
   async markMessagesAsRead(userId: string, data: ChatmessagesInterface) {
     const account = await prisma.user.findFirst({
       where: { account_id: userId },
+      select: { id: true },
     });
 
     if (!account) {
-      throw new Error('Usuario no encontrado');
+      throw new NotFoundException('Usuario no encontrado');
     }
 
-    const chatsUser = await prisma.chat.findFirst({
-      where: { id: data.conversationId, userId: account.id },
-    });
-
-    if (!chatsUser) {
-      throw new Error('Usuario no encontrado');
-    }
-
-    // Actualizamos todos los mensajes de este usuario a read = 1
-    const updatedMessages = await prisma.message.updateMany({
+    // Validar pertenencia antes de modificar mensajes.
+    const chat = await prisma.chat.findFirst({
       where: {
-        receiverType: 'USER',
-        receiverUserId: account.id,
-        read: false,
-        conversationId: data.conversationId,
+        id: data.conversationId,
+        participants: { some: { userId: account.id } },
       },
-      data: {
-        read: true,
-      },
+      select: { id: true },
     });
 
-    return updatedMessages;
+    if (!chat) {
+      throw new NotFoundException('Conversación no encontrada');
+    }
+
+    return prisma.message.updateMany({
+      where: {
+        chatId: chat.id,
+        read: false,
+        OR: [{ senderUserId: { not: account.id } }, { senderUserId: null }],
+      },
+      data: { read: true },
+    });
   }
-  async markMessagesAsReadDriver(userId: string, data: ChatmessagesInterface) {
+
+  async markMessagesAsReadDriver(driverAccountId: string, data: ChatmessagesInterface) {
     const account = await prisma.user.findFirst({
-      where: { account_id: userId },
+      where: { account_id: driverAccountId },
       select: {
-        driverProfile: {
-          select: {
-            id: true,
-          },
-        },
+        driverProfile: { select: { id: true } },
       },
     });
 
-    if (!account) {
-      throw new Error('Usuario no encontrado');
+    const driverProfileId = account?.driverProfile?.id;
+    if (!account || !driverProfileId) {
+      throw new NotFoundException('Perfil de conductor no encontrado');
     }
 
-    const chatsUser = await prisma.chat.findFirst({
-      where: { id: data.conversationId, driverId: account.driverProfile?.id },
-    });
-
-    if (!chatsUser) {
-      throw new Error('Usuario no encontrado');
-    }
-
-    // Actualizamos todos los mensajes de este usuario a read = 1
-    const updatedMessages = await prisma.message.updateMany({
+    // Validar pertenencia usando el ID del perfil de conductor.
+    const chat = await prisma.chat.findFirst({
       where: {
-        receiverType: 'DRIVER',
-        receiverDriverId: account.driverProfile?.id,
-        read: false,
-        conversationId: data.conversationId,
+        id: data.conversationId,
+        participants: { some: { driverId: driverProfileId } },
       },
-      data: {
-        read: true,
-      },
+      select: { id: true },
     });
 
-    return updatedMessages;
+    if (!chat) {
+      throw new NotFoundException('Conversación no encontrada');
+    }
+
+    return prisma.message.updateMany({
+      where: {
+        chatId: chat.id,
+        read: false,
+        OR: [{ senderDriverId: { not: driverProfileId } }, { senderDriverId: null }],
+      },
+      data: { read: true },
+    });
   }
 
   async markAsDelivered(messageId: string, userId: string) {
@@ -708,53 +942,43 @@ export class PrismaChatRepository implements ChatRepository {
 
     if (!account) return [];
 
-    const senderUserId = account.id;
-    const senderDriverId = account.driverProfile?.id;
+    const participant = await prisma.participant.findFirst({
+      where: {
+        chatId,
+        OR: [{ userId: account.id }, { driverId: account.driverProfile?.id || undefined }],
+      },
+      select: { userId: true, driverId: true },
+    });
+    if (!participant) {
+      throw new ForbiddenException('No perteneces a este chat');
+    }
 
-    console.log(
-      'Marcar como leído chatId:',
-      chatId,
-      'accountId:',
-      accountId,
-      'senderUserId:',
-      senderUserId,
-      'senderDriverId:',
-      senderDriverId,
-    );
-
-    // 🔥 FIX: lógica positiva en vez de NOT OR
+    const readsAsUser = participant.userId === account.id;
     const messages = await prisma.message.findMany({
       where: {
         chatId,
         read: false,
-        AND: [
-          {
-            OR: [
-              { senderUserId: { not: senderUserId } },
-              { senderUserId: null }, // importante FIX
-            ],
-          },
-          ...(senderDriverId
-            ? [
-              {
-                OR: [
-                  { senderDriverId: { not: senderDriverId } },
-                  { senderDriverId: null },
-                ],
-              },
-            ]
-            : []),
-        ],
+        ...(readsAsUser
+          ? {
+              senderUserId: null,
+              ...(account.driverProfile?.id
+                ? { senderDriverId: { not: account.driverProfile.id } }
+                : {}),
+            }
+          : {
+              OR: [
+                { senderDriverId: null },
+                { senderDriverId: { not: account.driverProfile!.id } },
+              ],
+            }),
       },
     });
-
-    console.log('📨 Mensajes a marcar:', messages.length);
 
     if (messages.length === 0) return [];
 
     await prisma.message.updateMany({
       where: {
-        id: { in: messages.map((m) => m.id) },
+        id: { in: messages.map(m => m.id) },
       },
       data: {
         read: true,
@@ -777,35 +1001,27 @@ export class PrismaChatRepository implements ChatRepository {
     const participant = await prisma.participant.findFirst({
       where: {
         chatId,
-        OR: [
-          { userId: account.id },
-          { driverId: account.driverProfile?.id || undefined },
-        ],
+        OR: [{ userId: account.id }, { driverId: account.driverProfile?.id || undefined }],
       },
     });
 
     return !!participant;
   }
 
-
-
-  async getMessages(
-    chatId: string,
-    accountId: string,
-    page: number = 1,
-    limit: number = 30,
-  ) {
+  async getMessages(chatId: string, accountId: string, page: number = 1, limit: number = 20) {
     // 🔐 Validar acceso
     const isAllowed = await this.isUserInChat(accountId, chatId);
     if (!isAllowed) throw new Error('No autorizado');
 
-    const skip = (page - 1) * limit;
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(20, Math.max(1, limit));
+    const skip = (safePage - 1) * safeLimit;
 
     const messages = await prisma.message.findMany({
       where: { chatId },
       orderBy: { createdAt: 'desc' }, // más recientes primero
       skip,
-      take: limit,
+      take: safeLimit,
       select: {
         id: true,
         content: true,
@@ -838,7 +1054,7 @@ export class PrismaChatRepository implements ChatRepository {
     });
 
     // Normalizar para el frontend
-    return messages.reverse().map((msg) => {
+    return messages.reverse().map(msg => {
       let senderId: string | null = null;
       let senderName = '';
       let senderAvatar = '';

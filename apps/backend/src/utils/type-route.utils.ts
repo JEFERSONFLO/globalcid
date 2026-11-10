@@ -8,7 +8,7 @@ export async function routetypeValid(id: string, type: TripMode) {
     const route = await prisma.route.findFirst({
         where: {
             id,
-            OR: [{ tripMode: type }, { allowBoth: true }],
+            OR: [{ tripMode: type }, { tripMode: 'BOTH' }, { allowBoth: true }],
         },
         select: {
             allowBoth: true,

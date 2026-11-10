@@ -20,6 +20,7 @@ export class PrismaRoutesRepository implements RoutesRepository {
                     ? {
                         OR: [
                             { tripMode: type },
+                            { tripMode: 'BOTH' },
                             { allowBoth: true },
                         ],
                     }

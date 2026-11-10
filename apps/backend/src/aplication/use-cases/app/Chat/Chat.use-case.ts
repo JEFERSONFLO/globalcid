@@ -6,16 +6,28 @@ import { PrismaChatRepository } from 'src/infrastructure/persistence/prisma/app/
 export class ChatUseCase {
   constructor(private readonly chatRepository: PrismaChatRepository) { }
 
-  async getChatsByUser(userId: string, search?: string) {
-    return this.chatRepository.findAllByUser(userId, search);
+  async getChatsByUser(userId: string, search?: string, page = 1, limit = 10) {
+    return this.chatRepository.findAllByUser(
+      userId,
+      search,
+      undefined,
+      page,
+      limit,
+    );
   }
 
-  async getChatsByDriver(driverId: string, search?: string) {
-    return this.chatRepository.findAllByDriver(driverId, search);
+  async getChatsByDriver(driverId: string, search?: string, page = 1, limit = 10) {
+    return this.chatRepository.findAllByDriver(
+      driverId,
+      search,
+      undefined,
+      page,
+      limit,
+    );
   }
 
-  async createChat(reservationId: string) {
-    return this.chatRepository.createChat(reservationId);
+  async createChat(reservationId: string, accountId?: string) {
+    return this.chatRepository.createChat(reservationId, accountId);
   }
 
   async sendMessage(userId: string, data: MessageInterface) {
@@ -39,7 +51,7 @@ export class ChatUseCase {
     chatId: string,
     accountId: string,
     page: number = 1,
-    limit: number = 30,
+    limit: number = 20,
   ) {
     return this.chatRepository.getMessages(chatId, accountId, page, limit);
   }

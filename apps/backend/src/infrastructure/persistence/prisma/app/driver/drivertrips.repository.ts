@@ -1,4 +1,6 @@
 import {
+  BadRequestException,
+  ConflictException,
   ForbiddenException,
   Injectable,
   NotFoundException,
@@ -20,6 +22,85 @@ export type ReservationDto = {
 
 @Injectable()
 export class PrismaDrivertripsRepository implements DrivertripRepository {
+
+  async currentFarePerSeat(accountId: string) {
+    const driver = await prisma.driverProfile.findFirst({
+      where: { user: { account_id: accountId } },
+      select: { id: true },
+    });
+    if (!driver) throw new ForbiddenException('No tienes perfil de conductor');
+
+    const trip = await prisma.trip.findFirst({
+      where: { driverId: driver.id, status: StatusTrip.Available },
+      select: {
+        id: true,
+        agreedPrice: true,
+        reservations: {
+          where: { status: { in: ['PENDING', 'ACCEPTED'] } },
+          select: { id: true },
+          take: 1,
+        },
+      },
+    });
+    return {
+      tripId: trip?.id ?? null,
+      farePerSeat: trip?.agreedPrice == null ? null : Number(trip.agreedPrice),
+      canEdit: !trip || trip.reservations.length === 0,
+    };
+  }
+
+  async setFarePerSeat(accountId: string, farePerSeat: number) {
+    if (
+      !Number.isFinite(farePerSeat) ||
+      farePerSeat <= 0 ||
+      farePerSeat > 99999999 ||
+      Math.abs(Math.round(farePerSeat * 100) - farePerSeat * 100) > 0.000001
+    ) {
+      throw new BadRequestException('La tarifa debe ser un importe positivo con máximo dos decimales');
+    }
+
+    const driver = await prisma.driverProfile.findFirst({
+      where: { user: { account_id: accountId } },
+      select: { id: true, status: true },
+    });
+    if (!driver || driver.status !== 'Approved') {
+      throw new ForbiddenException('Solo un conductor aprobado puede fijar tarifas');
+    }
+
+    // Reutiliza el viaje disponible; no crea tablas ni modifica Route.costPerSeat.
+    const trip = await this.createAndFindAvailableTrip(driver.id);
+    return prisma.$transaction(async (tx) => {
+      const current = await tx.trip.findUnique({
+        where: { id: trip.id },
+        select: {
+          id: true,
+          status: true,
+          driverId: true,
+          reservations: {
+            where: { status: { in: ['PENDING', 'ACCEPTED'] } },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      });
+      if (!current || current.driverId !== driver.id || current.status !== StatusTrip.Available) {
+        throw new ConflictException('El viaje ya no está disponible');
+      }
+      if (current.reservations.length) {
+        throw new ConflictException('No puedes cambiar la tarifa mientras haya reservas pendientes o aceptadas');
+      }
+      const updated = await tx.trip.update({
+        where: { id: current.id },
+        data: { agreedPrice: farePerSeat.toFixed(2) },
+        select: { id: true, agreedPrice: true },
+      });
+      return {
+        tripId: updated.id,
+        farePerSeat: Number(updated.agreedPrice),
+        canEdit: true,
+      };
+    }, { isolationLevel: 'Serializable' });
+  }
 
   async historyTrip(
     accountId: string,

@@ -1,4 +1,4 @@
-export const API = `${process.env.EXPO_PUBLIC_API_URL_DEVELOP}`;
+export const API = process.env.EXPO_PUBLIC_API_URL_DEVELOP!;
 
 /* export const API = `http://172.22.80.1:3002/`; */
 /* export const API = `https://app-reservas.nextboostperu.com`; */

@@ -75,6 +75,11 @@ export class CreateReservationDto {
   })
   @IsArray()
   seats!: SeatDtoReservation[];
+
+  @ApiProperty({ description: 'Tarifa por asiento que vio el pasajero', example: 8.5 })
+  @IsNumber()
+  @Min(0.01)
+  quotedFarePerSeat!: number;
 }
 
 export class SeatsId {

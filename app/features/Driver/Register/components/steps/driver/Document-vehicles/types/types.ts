@@ -10,9 +10,6 @@ export type DocumentData = {
     type: DocumentType;
     uri: string;
     name: string;
-    documentNumber: string;
-    validFrom?: string;
-    validUntil?: string;
 };
 
 // Configuración visual básica
@@ -21,5 +18,4 @@ export type DocumentConfig = {
     title: string;
     description: string;
     icon: keyof typeof Ionicons.glyphMap;
-    placeholder: string;
 };

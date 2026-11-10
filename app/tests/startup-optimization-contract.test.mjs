@@ -10,6 +10,13 @@ const initialization = readFileSync(
   new URL("../hooks/root/useAppInitialization.ts", import.meta.url),
   "utf8",
 );
+const entry = readFileSync(
+  new URL("../firebase-messaging.js", import.meta.url),
+  "utf8",
+);
+const packageJson = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+);
 
 test("los servicios privados solo se montan con sesión válida", () => {
   assert.match(layout, /function SessionAwareApp\(\)/);
@@ -36,6 +43,10 @@ test("las notificaciones se inicializan una sola vez con su provider real", () =
     layout,
     /<NotificationProviderMessage>[\s\S]*<NotificationsWrapper>/,
   );
+  assert.equal(packageJson.main, "./firebase-messaging.js");
+  assert.match(entry, /\.\/lib\/firebase\/notifee\/background/);
+  assert.match(entry, /expo-router\/entry/);
+  assert.doesNotMatch(layout, /notifee\/background/);
 });
 
 test("la inicialización raíz solo carga recursos esenciales", () => {

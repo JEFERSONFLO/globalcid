@@ -95,7 +95,7 @@ const Modals = ({
               <View style={styles.modalInfoItem}>
                 <Ionicons name="cash" size={20} color={colors.primary} />
                 <Text style={styles.modalInfoText}>
-                  {selectedPassenger.fare} créditos
+                  Tarifa: S/ {Number(selectedPassenger.fare ?? 0).toFixed(2)}
                 </Text>
               </View>
 

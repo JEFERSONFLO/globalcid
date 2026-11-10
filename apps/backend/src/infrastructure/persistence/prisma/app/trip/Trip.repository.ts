@@ -88,6 +88,7 @@ export class PrismaTripRepository implements TripRepository {
       select: {
         id: true,
         seatsReserved: true,
+        creditUsed: true,
         status: true,
         rideStatus: true,
         createdAt: true,
@@ -127,12 +128,16 @@ export class PrismaTripRepository implements TripRepository {
 
     const Historys = reservation.map((r) => {
       const currentScore = r?.trip?.driver?.driverScore?.currentScore || 0;
-      const totalCost = (r.seatsReserved || 0) * (r.route?.costPerSeat || 0);
+      const totalCost = Number(r.creditUsed ?? 0);
       const ratingReservation = convertScoreToStars(r.rating!);
       return {
         ...r,
         ratingReservation,
         totalCost,
+        route: r.route ? {
+          ...r.route,
+          costPerSeat: r.seatsReserved ? totalCost / r.seatsReserved : 0,
+        } : null,
         trip: {
           ...r.trip,
           driver: {
@@ -285,6 +290,7 @@ export class PrismaTripRepository implements TripRepository {
       select: {
         id: true,
         seatsReserved: true,
+        creditUsed: true,
         status: true,
         rideStatus: true,
         rating: true,
@@ -370,9 +376,7 @@ export class PrismaTripRepository implements TripRepository {
     if (!reservationValid) {
       throw new NotFoundException('No existe una reservación para este viaje.');
     }
-    const creditsUsed =
-      (reservationValid.seatsReserved || 0) *
-      (reservationValid.route?.costPerSeat || 0);
+    const creditsUsed = Number(reservationValid.creditUsed ?? 0);
 
     const ratingFormat = convertScoreToStars(reservationValid.rating!);
     const ratingDriverFormat = convertScoreToStars(
@@ -484,6 +488,7 @@ export class PrismaTripRepository implements TripRepository {
           select: {
             id: true,
             seatsReserved: true,
+            creditUsed: true,
             rideStatus: true,
             status: true,
             route: {
@@ -527,11 +532,14 @@ export class PrismaTripRepository implements TripRepository {
     // Créditos por pasajero
     const passengers =
       tripDetails.reservations?.map((r) => {
-        const costPerSeat = r.route?.costPerSeat ?? 0;
-        const passengerTotal = r.seatsReserved * costPerSeat;
+        const passengerTotal = Number(r.creditUsed ?? 0);
 
         return {
           ...r, // 🚀 mantiene toda la data original de la reserva
+          route: r.route ? {
+            ...r.route,
+            costPerSeat: r.seatsReserved ? passengerTotal / r.seatsReserved : 0,
+          } : null,
           passengerTotal,
         };
       }) ?? [];
@@ -599,6 +607,7 @@ export class PrismaTripRepository implements TripRepository {
           select: {
             id: true,
             externalName: true,
+            creditUsed: true,
             seatsReserved: true, // string o array
             passenger: {
               select: {
@@ -631,11 +640,6 @@ export class PrismaTripRepository implements TripRepository {
       'https://cdn-icons-png.flaticon.com/512/847/847969.png'; // avatar por defecto
 
     const passengers = trip.reservations.map((r) => {
-      const seatsCount = Array.isArray(r.seatsReserved)
-        ? r.seatsReserved.length
-        : r.seatsReserved
-          ? 1
-          : 0;
 
       return {
         id: r.passenger?.id || 0,
@@ -646,7 +650,7 @@ export class PrismaTripRepository implements TripRepository {
         seat: Array.isArray(r.seatsReserved)
           ? r.seatsReserved.join(', ')
           : r.seatsReserved || '',
-        credits: route ? seatsCount * route.costPerSeat : 0,
+        credits: Number(r.creditUsed ?? 0),
       };
     });
 

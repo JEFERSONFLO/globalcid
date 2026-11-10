@@ -76,9 +76,9 @@ const CurrentTripCard = ({
               <View style={styles.tripStat}>
                 <Ionicons name="cash" size={20} color={colors.primary} />
                 <Text style={styles.tripStatValue}>
-                  {currentTrip.totalCost}
+                  S/ {Number(currentTrip.totalCost ?? 0).toFixed(2)}
                 </Text>
-                <Text style={styles.tripStatLabel}>Total creditos</Text>
+                <Text style={styles.tripStatLabel}>Tarifa total</Text>
               </View>
             </View>
           </View>

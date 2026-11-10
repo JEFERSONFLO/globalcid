@@ -1,4 +1,4 @@
-import { forwardRef, Inject, Injectable } from '@nestjs/common';
+import { forwardRef, Inject, Injectable, Logger } from '@nestjs/common';
 import { ReservationStatus } from 'generated/prisma/client';
 import { PickedUpDto } from 'src/aplication/dtos/app/reservation/pickedup.dto';
 import { CreateReservationDto } from 'src/aplication/dtos/app/reservation/reservation.dto';
@@ -17,6 +17,7 @@ import { PaymentUseCase } from '../Payments/Payment.use-case';
 import { ReportDto } from 'src/presentation/rest/app/reservations/reservations.controller';
 @Injectable()
 export class ReservationsUseCase {
+  private readonly logger = new Logger(ReservationsUseCase.name);
   constructor(
     private readonly ReservationsRepository: PrismaReservationsRepository,
     //private readonly paymentsUseCase: PaymentUseCase,
@@ -43,6 +44,7 @@ export class ReservationsUseCase {
       passengerAvatar: result.passengerAvatar,
       driverId: result.driverId,
       createdAt: result.createdAt,
+      expiresAt: result.expiresAt,
       succes: result.succes,
     };
 
@@ -77,6 +79,12 @@ export class ReservationsUseCase {
       dataResutl.routerId,
     );
     if (data.action === ReservationStatus.ACCEPTED) {
+      // La reserva ya fue aceptada: un fallo del chat no debe anular esa operación.
+      try {
+        await this.chatUsecase.createChat(data.reservationId);
+      } catch (error) {
+        this.logger.error('No se pudo crear el chat de la reserva aceptada', error);
+      }
       this.presenceGateway.notifyTripUpdate(
         dataResutl.tripId,
         dataResutl.driverId,
@@ -99,13 +107,14 @@ export class ReservationsUseCase {
         dataResutl.passengerId,
         dataResutl.statusreservation,
         dataResutl.reservationId,
+        dataResutl.tripId,
       );
-      this.chatUsecase.createChat(data.reservationId);
     } else {
       this.presenceGateway.notifyACTION(
         dataResutl.passengerId,
         dataResutl.statusreservation,
         dataResutl.reservationId,
+        dataResutl.tripId,
       );
     }
 
@@ -149,6 +158,10 @@ export class ReservationsUseCase {
     );
 
     return update;
+  }
+
+  async getPassengerReservationStatus(accountId: string, reservationId: string) {
+    return this.ReservationsRepository.getPassengerReservationStatus(accountId, reservationId);
   }
 
   async reservationPending(accountId: string) {

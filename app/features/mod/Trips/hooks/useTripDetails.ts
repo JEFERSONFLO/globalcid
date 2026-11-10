@@ -8,12 +8,15 @@ export const useTripDetails = (tripId: StarTripInterface) => {
     const [loading, setLoading] = useState<boolean>(true);
     const [error, setError] = useState<string | null>(null);
 
+    // Usar el ID estable evita solicitudes repetidas al renderizar la pantalla.
+    const stableTripId = tripId.TripId;
+
     const fetchTripDetails = useCallback(async () => {
         try {
             setLoading(true);
             setError(null);
 
-            const data = await TripDetailsService(tripId);
+            const data = await TripDetailsService({ TripId: stableTripId });
             if (data) setTripData(data);
         } catch (err: any) {
             console.error("Error en useTripDetails:", err);
@@ -21,7 +24,7 @@ export const useTripDetails = (tripId: StarTripInterface) => {
         } finally {
             setLoading(false);
         }
-    }, [tripId]);
+    }, [stableTripId]);
 
     useEffect(() => {
         fetchTripDetails();

@@ -5,12 +5,36 @@ import {
     onMessage,
     onNotificationOpenedApp
 } from "@react-native-firebase/messaging";
+import notifee, { EventType } from "@notifee/react-native";
+import { router } from "expo-router";
 import { Alert, Linking } from "react-native";
-import notifee, {
-    AndroidImportance,
-    AndroidStyle,
-} from "@notifee/react-native";
-import { showChatNotification } from "./notifee/notifee";
+
+function openChatNotification(data?: Record<string, unknown>) {
+    const chatId = typeof data?.chatId === "string" ? data.chatId : "";
+    if (!chatId) return;
+
+    const params = {
+        id: chatId,
+        to: typeof data?.senderAccountId === "string" ? data.senderAccountId : "",
+        avatar: typeof data?.avatar === "string" ? data.avatar : "",
+        fullname: typeof data?.senderName === "string" ? data.senderName : "Chat",
+        phone: "",
+        online: "offline",
+    };
+
+    if (data?.senderType === "DRIVER") {
+        router.push({
+            pathname: "/passenger/conversation/Conversation",
+            params,
+        });
+        return;
+    }
+
+    router.push({
+        pathname: "/mod/chat/messages/Messages",
+        params,
+    });
+}
 /**
  * Escucha notificaciones en primer plano (foreground)
  */
@@ -23,8 +47,6 @@ export function setupForegroundListener(showNotification: (n: AppNotification) =
         const { title, body } = remoteMessage.notification || {};
         const link = remoteMessage?.data?.link as string | undefined;
         const type = remoteMessage?.data?.type;
-        const driverName = remoteMessage?.data?.driverName as string | undefined;
-        const driverAvatar = remoteMessage?.data?.driverAvatar as string | undefined;
 
         // 🔹 Caso especial: forzar actualización
         if (type === "updateApk") {
@@ -43,14 +65,19 @@ export function setupForegroundListener(showNotification: (n: AppNotification) =
             );
             return;
         }
-        await showChatNotification(remoteMessage.data);
-        // 🔹 Notificación personalizada
+        // Los mensajes del chat ya se reflejan por Socket.IO cuando la app está abierta.
+        // El backend los identifica mediante chatId (sin requerir data.type).
+        // No mostrar Notifee ni el aviso flotante en primer plano.
+        if (type === "chat" || typeof remoteMessage.data?.chatId === "string") {
+            return;
+        }
+
+        // Mantener los avisos en la app para eventos ajenos al chat.
+        // No crear notificaciones de Android tipo chat para esos eventos.
         showNotification({
             type: "simple",
             title: title ?? "Notificación",
             message: body ?? "Tienes un nuevo mensaje",
-            // driverAvatar: driverAvatar ?? "N/A",
-            // driverName: driverName ?? "N/A",
         });
     });
 
@@ -75,5 +102,23 @@ export function setupNotificationClickListener() {
         if (link) Linking.openURL(link);
     });
 
-    return unsubscribeOpened;
+    const unsubscribeNotifee = notifee.onForegroundEvent(({ type, detail }) => {
+        if (
+            (type === EventType.PRESS || type === EventType.ACTION_PRESS) &&
+            detail.pressAction?.id === "view"
+        ) {
+            openChatNotification(detail.notification?.data);
+        }
+    });
+
+    void notifee.getInitialNotification().then((initialNotification) => {
+        if (initialNotification?.pressAction.id === "view") {
+            openChatNotification(initialNotification.notification.data);
+        }
+    });
+
+    return () => {
+        unsubscribeOpened();
+        unsubscribeNotifee();
+    };
 }

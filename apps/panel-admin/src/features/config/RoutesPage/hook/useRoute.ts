@@ -8,6 +8,7 @@ import {
   updateRoute,
   type CreateRoutesDto,
   type RadiusResponse,
+  type RouteFilters,
   type RouteResponse,
   type ToggleRouteStatusDto,
   type UpdateRadiusDto,
@@ -21,9 +22,13 @@ export const useCreateRoute = () => {
 };
 
 export const useUpdateRoute = () => {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ id, data }: { id: string; data: UpdateRouteDto }) =>
       updateRoute(data, id),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["Routes"] });
+    },
   });
 };
 
@@ -34,10 +39,10 @@ export const useStatusRoute = () => {
   });
 };
 
-export const useRoutesAll = (page: number, limit: number) => {
+export const useRoutesAll = (page: number, limit: number, filters: RouteFilters = {}) => {
   return useQuery<RouteResponse>({
-    queryKey: ["Routes", page, limit],
-    queryFn: () => routesAll(page, limit),
+    queryKey: ["Routes", page, limit, filters],
+    queryFn: () => routesAll(page, limit, filters),
     staleTime: 10 * 60 * 1000,
     retry: 2,
   });

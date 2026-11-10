@@ -6,16 +6,17 @@ import { colors } from "@/theme/colors";
 import { FontAwesome } from "@expo/vector-icons";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { router, useLocalSearchParams } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Linking,
+  Platform,
   StatusBar,
   Text,
-  View
+  View,
 } from "react-native";
 import { useChatMessages } from "../hook/useMessages";
 import { Message } from "../interfaces/Message.interface";
@@ -23,14 +24,21 @@ import { styles } from "../styles/styles";
 
 const ConversationScreen: React.FC = () => {
   const flatListRef = useRef<FlatList>(null);
+  const isConversationFocused = useRef(false);
   const [inputText, setInputText] = useState("");
   const [showCallOptions, setShowCallOptions] = useState(false);
   const [messages, setMessages] = useState<Message[]>([]);
 
-  const isFirstLoad = useRef(true);
-
-  const { id, avatar, fullname, phone, online } = useLocalSearchParams<any>();
-  const { chatSocket, sendMessage, chats, typingUsers, markAsRead } = useChatSocket();
+  const {
+    id,
+    avatar,
+    fullname,
+    phone,
+    online,
+    canWrite: initialCanWrite,
+    closedMessage: initialClosedMessage,
+  } = useLocalSearchParams<any>();
+  const { chatSocket, sendMessage, chats, typingUsers } = useChatSocket();
 
   const [isOnline, setIsOnline] = useState<boolean>(online === "online");
   const [lastSeen, setLastSeen] = useState<string | null>(null);
@@ -41,6 +49,10 @@ const ConversationScreen: React.FC = () => {
   const [scrollOffset, setScrollOffset] = useState(0);
   const loadMoreTimeoutRef = useRef<number | null>(null);
   const [newMessageCount, setNewMessageCount] = useState(0);
+  const [canWrite, setCanWrite] = useState(initialCanWrite !== "false");
+  const [closedMessage, setClosedMessage] = useState(
+    initialClosedMessage ? String(initialClosedMessage) : "",
+  );
   const typingUserId = Object.values(typingUsers)[0];
   const isTyping = !!typingUserId;
   // ===============================
@@ -92,7 +104,7 @@ const ConversationScreen: React.FC = () => {
   // ===============================
   // HISTORIAL
   // ===============================
-  const { data: apiMessages, isLoading } = useChatMessages(id, page, 30);
+  const { data: apiMessages } = useChatMessages(id, page, 20);
 
   useEffect(() => {
     if (!apiMessages) return;
@@ -106,19 +118,19 @@ const ConversationScreen: React.FC = () => {
     }));
 
     setMessages((prev) => {
-      const ids = new Set(prev.map((m) => m.id));
-      const filtered = normalized.filter((m) => !ids.has(m.id));
-      return [...filtered, ...prev];
+      const byId = new Map(prev.map((message) => [message.id, message]));
+      normalized.forEach((message) => byId.set(message.id, message));
+      return Array.from(byId.values()).sort(
+        (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
+      );
     });
 
-    if (normalized.length < 30) setHasMore(false);
+    if (normalized.length < 20) setHasMore(false);
     setLoadingMore(false);
 
-    // Solo hacer scroll al final en la primera carga (page === 1)
-    if (page === 1 && isFirstLoad.current) {
+    if (page === 1) {
       const timeout = setTimeout(() => {
         flatListRef.current?.scrollToEnd({ animated: false });
-        isFirstLoad.current = false;
       }, 100);
       return () => clearTimeout(timeout);
     }
@@ -190,6 +202,9 @@ const ConversationScreen: React.FC = () => {
 
       // Incrementar contador de nuevos mensajes para hacer scroll al final
       setNewMessageCount((prev) => prev + 1);
+      if (isConversationFocused.current) {
+        chatSocket.emit("chat:read", { chatId: id });
+      }
     };
 
     const onSent = (msg: any) => {
@@ -260,9 +275,50 @@ const ConversationScreen: React.FC = () => {
       chatSocket.emit("chat:stop_typing", { chatId: id });
     }, 1200);
   };
-  try {
-    markAsRead(id);
-  } catch { }
+  // Unirse al chat validado por el servidor al abrirlo o reconectar.
+  // Marcar como leído fuera del render evita emisiones en cada renderización.
+  useEffect(() => {
+    if (!chatSocket || typeof id !== "string") return;
+
+    const onChatState = (state: any) => {
+      if (state.chatId !== id) return;
+      setCanWrite(state.canWrite !== false);
+      setClosedMessage(state.closedMessage || "");
+    };
+    const onChatError = (error: any) => {
+      if (
+        error?.message !==
+        "Este chat ha finalizado debido a que el viaje concluyó"
+      )
+        return;
+      setCanWrite(false);
+      setClosedMessage(error.message);
+    };
+
+    chatSocket.on("chat:state", onChatState);
+    chatSocket.on("chat:error", onChatError);
+    return () => {
+      chatSocket.off("chat:state", onChatState);
+      chatSocket.off("chat:error", onChatError);
+    };
+  }, [chatSocket, id]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!chatSocket || typeof id !== "string") return;
+      isConversationFocused.current = true;
+      const joinAndRead = () => {
+        chatSocket.emit("chat:join_room", { chatId: id });
+        chatSocket.emit("chat:read", { chatId: id });
+      };
+      joinAndRead();
+      chatSocket.on("connect", joinAndRead);
+      return () => {
+        isConversationFocused.current = false;
+        chatSocket.off("connect", joinAndRead);
+      };
+    }, [chatSocket, id]),
+  );
   // ===============================
   // RENDER MESSAGE (NO TOCADO)
   // ===============================
@@ -287,9 +343,7 @@ const ConversationScreen: React.FC = () => {
           >
             {item.text}
           </Text>
-          <Text style={styles.timestamp}>
-            {formatTime(item.timestamp)}
-          </Text>
+          <Text style={styles.timestamp}>{formatTime(item.timestamp)}</Text>
         </View>
       </View>
     );
@@ -310,7 +364,10 @@ const ConversationScreen: React.FC = () => {
         onBackPress={() => router.back()}
       />
 
-      <KeyboardAvoidingView style={styles.chatContainer}>
+      <KeyboardAvoidingView
+        style={styles.chatContainer}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
         <FlatList
           ref={flatListRef}
           data={messages}
@@ -340,12 +397,27 @@ const ConversationScreen: React.FC = () => {
             </Text>
           </View>
         )}
-        <ChatInput
-          inputText={inputText}
-          setInputText={handleTyping}
-          onSend={handleSendMessage}
-          onAudioPress={() => console.log("Audio presionado")}
-        />
+        {canWrite ? (
+          <ChatInput
+            inputText={inputText}
+            setInputText={handleTyping}
+            onSend={handleSendMessage}
+            onAudioPress={() => console.log("Audio presionado")}
+          />
+        ) : (
+          <View
+            style={{
+              padding: 16,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+            }}
+          >
+            <Text style={{ textAlign: "center", color: colors.muted }}>
+              {closedMessage ||
+                "Este chat ha finalizado debido a que el viaje concluyó"}
+            </Text>
+          </View>
+        )}
       </KeyboardAvoidingView>
 
       <OptionsModal
@@ -355,9 +427,7 @@ const ConversationScreen: React.FC = () => {
         options={[
           {
             label: "Llamar por voz",
-            icon: (
-              <FontAwesome name="phone" size={24} color={colors.primary} />
-            ),
+            icon: <FontAwesome name="phone" size={24} color={colors.primary} />,
             onPress: () => {
               const phones = String(phone);
               if (phones) Linking.openURL(`tel:${phones}`);

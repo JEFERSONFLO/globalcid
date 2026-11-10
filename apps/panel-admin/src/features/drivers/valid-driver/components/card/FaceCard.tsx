@@ -17,8 +17,8 @@ export const FaceCard = ({
 }: {
     face: DriverFace;
     onImageClick: (url: string) => void;
-    onApprove: (faceId: string) => void;
-    onReject: (faceId: string, faceType: string) => void;
+    onApprove?: (faceId: string) => void;
+    onReject?: (faceId: string, faceType: string) => void;
     formatDate: (date: string) => string;
     getStatusColor: (
         status: string

@@ -31,7 +31,7 @@ function ConfigScreen() {
     },
     {
       icon: "wallet-outline",
-      label: "Pagos y Tarifas",
+      label: "Pagos y Cobros",
       onPress: () => router.push("/mod/config/payments/Payments"),
       iconColor: colors.info,
     },

@@ -1,10 +1,12 @@
 import Header from "@/components/Header";
 import { colors } from "@/theme/colors";
-import { Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Modal,
+  Pressable,
   ScrollView,
   StatusBar,
   Text,
@@ -12,242 +14,216 @@ import {
   View,
 } from "react-native";
 import { useHistoryTrips } from "../hooks/useHistoryTrips";
+import { StatusTrip } from "../service/History.service";
 import { styles } from "../styles/history.styles";
 
-// estados reales del backend
-export const StatusTrip = {
-  Available: "Available",
-  InProgress: "InProgress",
-  Completed: "Completed",
-  Canceled: "Canceled",
-} as const;
+type FilterOption = "all" | StatusTrip;
 
-type FilterOption = "all" | keyof typeof StatusTrip;
+// Coinciden con los valores de StatusTrip recibidos del backend.
+const FILTERS: { value: FilterOption; label: string }[] = [
+  { value: "all", label: "Todos" },
+  { value: StatusTrip.Available, label: "En espera" },
+  { value: StatusTrip.InProgress, label: "En curso" },
+  { value: StatusTrip.Completed, label: "Completados" },
+  { value: StatusTrip.Canceled, label: "Cancelados" },
+];
+
+const STATUS: Record<StatusTrip, { label: string; background: string; color: string }> = {
+  Available: { label: "En espera", background: colors.lightPurple, color: colors.primary },
+  InProgress: { label: "En curso", background: "#E9EEFF", color: "#3D55A4" },
+  Completed: { label: "Completado", background: "#E5F6ED", color: "#187A4A" },
+  Canceled: { label: "Cancelado", background: "#FDECEC", color: "#B73342" },
+};
+
+const EMPTY_TITLES: Record<FilterOption, string> = {
+  all: "Aún no tienes viajes",
+  Available: "No hay viajes en espera",
+  InProgress: "No hay viajes en curso",
+  Completed: "No hay viajes completados",
+  Canceled: "No hay viajes cancelados",
+};
+
+const formatDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Fecha no disponible";
+  return date.toLocaleString("es-PE", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
 
 const DriverRidesScreen = () => {
   const [selectedFilter, setSelectedFilter] = useState<FilterOption>("all");
-
-  const { trips, loading, error, setFilters } = useHistoryTrips({
+  const [filterOpen, setFilterOpen] = useState(false);
+  const { trips, loading, error, setFilters, refetch } = useHistoryTrips({
     limit: 20,
     offset: 0,
   });
-  console.log('trips historial', trips)
-  // cada vez que cambie el filtro, actualizamos los filtros del hook
+
   useEffect(() => {
-    if (selectedFilter === "all") {
-      setFilters({ limit: 20, offset: 0 });
-    } else {
-      setFilters({
-        status: StatusTrip[selectedFilter], // ✅ string único
-        limit: 20,
-        offset: 0,
-      });
-    }
+    setFilters({
+      ...(selectedFilter !== "all" ? { status: selectedFilter } : {}),
+      limit: 20,
+      offset: 0,
+    });
   }, [selectedFilter, setFilters]);
 
-  const formatDate = (dateString: string) => {
-    const options: Intl.DateTimeFormatOptions = {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    };
-    return new Date(dateString).toLocaleDateString("es-ES", options);
-  };
-
-  // Función para navegar a la pantalla de detalles
   const viewDetails = (tripId: string) => {
     router.push({
       pathname: "/mod/config/Details",
-      params: { TripId: tripId }, // ✅ enviamos tripId como parámetro
+      params: { TripId: tripId },
     });
   };
 
-  // Función para renderizar las estrellas del rating
-  const renderRating = (rating: number) => {
-    return (
-      <View style={styles.ratingContainer}>
-        {[1, 2, 3, 4, 5].map((star) => (
-          <Ionicons
-            key={star}
-            name={star <= rating ? "star" : "star-outline"}
-            size={16}
-            color={colors.warning}
-          />
-        ))}
-        <Text style={styles.ratingText}>({rating})</Text>
-      </View>
-    );
-  };
-
   return (
-    <>
-      <StatusBar
-        backgroundColor={colors.white}
-        barStyle="dark-content"
-        translucent={false}
+    <View style={styles.container}>
+      <StatusBar backgroundColor={colors.primary} barStyle="light-content" translucent={false} />
+      <Header
+        title="Historial de viajes"
+        subtitle="Consulta tus recorridos como conductor"
+        showBackButton={false}
       />
-      {/* Header */}
-      <Header title="Historial de Viajes" showBackButton={false} white={true} />
-      {/* Filtros */}
-      <View style={{ backgroundColor: "white", paddingVertical: 10 }}>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterScrollContent}
+
+      <View style={styles.filtersSection}>
+        <TouchableOpacity
+          style={styles.filterSelector}
+          activeOpacity={0.8}
+          onPress={() => setFilterOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={`Filtrar viajes por estado. Seleccionado: ${FILTERS.find((item) => item.value === selectedFilter)?.label}`}
         >
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              selectedFilter === "all" && styles.filterButtonActive,
-            ]}
-            onPress={() => setSelectedFilter("all")}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === "all" && styles.filterTextActive,
-              ]}
-            >
-              Todos
+          <View style={styles.filterIconContainer}>
+            <Ionicons name="filter-outline" size={20} color={colors.primary} />
+          </View>
+          <View style={styles.filterLabelContainer}>
+            <Text style={styles.filterHint}>FILTRAR POR ESTADO</Text>
+            <Text style={styles.filterSelectedLabel}>
+              {FILTERS.find((item) => item.value === selectedFilter)?.label}
             </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              selectedFilter === "Available" && styles.filterButtonActive,
-            ]}
-            onPress={() => setSelectedFilter("Available")}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === "Available" && styles.filterTextActive,
-              ]}
-            >
-              Disponibles
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              selectedFilter === "InProgress" && styles.filterButtonActive,
-            ]}
-            onPress={() => setSelectedFilter("InProgress")}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === "InProgress" && styles.filterTextActive,
-              ]}
-            >
-              En progreso
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              selectedFilter === "Completed" && styles.filterButtonActive,
-            ]}
-            onPress={() => setSelectedFilter("Completed")}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === "Completed" && styles.filterTextActive,
-              ]}
-            >
-              Completados
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[
-              styles.filterButton,
-              selectedFilter === "Canceled" && styles.filterButtonActive,
-            ]}
-            onPress={() => setSelectedFilter("Canceled")}
-          >
-            <Text
-              style={[
-                styles.filterText,
-                selectedFilter === "Canceled" && styles.filterTextActive,
-              ]}
-            >
-              Cancelados
-            </Text>
-          </TouchableOpacity>
-        </ScrollView>
+          </View>
+          <Ionicons name="chevron-down" size={20} color={colors.primary} />
+        </TouchableOpacity>
       </View>
 
-      {/* Lista de viajes */}
+      <Modal
+        visible={filterOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setFilterOpen(false)}
+      >
+        <Pressable style={styles.filterBackdrop} onPress={() => setFilterOpen(false)}>
+          <Pressable
+            style={styles.filterDialog}
+            onPress={(event) => event.stopPropagation()}
+          >
+            <View style={styles.filterDialogHeader}>
+              <Text style={styles.filterDialogTitle}>Estado del viaje</Text>
+              <TouchableOpacity
+                onPress={() => setFilterOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Cerrar filtros"
+              >
+                <Ionicons name="close" size={23} color={colors.muted} />
+              </TouchableOpacity>
+            </View>
+            {FILTERS.map((filter) => {
+              const active = selectedFilter === filter.value;
+              return (
+                <TouchableOpacity
+                  key={filter.value}
+                  style={[styles.filterOption, active && styles.filterOptionActive]}
+                  onPress={() => {
+                    setSelectedFilter(filter.value);
+                    setFilterOpen(false);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                >
+                  <Text style={[styles.filterOptionText, active && styles.filterOptionTextActive]}>
+                    {filter.label}
+                  </Text>
+                  {active && (
+                    <Ionicons name="checkmark-circle" size={21} color={colors.primary} />
+                  )}
+                </TouchableOpacity>
+              );
+            })}
+          </Pressable>
+        </Pressable>
+      </Modal>
+
       <ScrollView
         style={styles.scrollView}
+        contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
       >
         {loading ? (
-          <ActivityIndicator
-            size="large"
-            color={colors.primary}
-            style={{ marginTop: 20 }}
-          />
+          <View style={styles.feedbackContainer}>
+            <ActivityIndicator size="large" color={colors.primary} />
+            <Text style={styles.feedbackDescription}>Cargando tus viajes...</Text>
+          </View>
         ) : error ? (
-          <View style={{ marginTop: 20, alignItems: "center" }}>
-            <Text style={{ color: colors.error, textAlign: "center" }}>
-              Ocurrió un error al cargar los viajes.
+          <View style={styles.feedbackContainer}>
+            <View style={styles.feedbackIcon}>
+              <Ionicons name="cloud-offline-outline" size={34} color={colors.primary} />
+            </View>
+            <Text style={styles.feedbackTitle}>No pudimos cargar tus viajes</Text>
+            <Text style={styles.feedbackDescription}>
+              Comprueba tu conexión y vuelve a intentarlo.
+            </Text>
+            <TouchableOpacity style={styles.retryButton} onPress={() => refetch()}>
+              <Ionicons name="refresh-outline" size={18} color={colors.white} />
+              <Text style={styles.retryButtonText}>Reintentar</Text>
+            </TouchableOpacity>
+          </View>
+        ) : trips.length === 0 ? (
+          <View style={styles.feedbackContainer}>
+            <View style={styles.feedbackIcon}>
+              <Ionicons name="car-outline" size={36} color={colors.primary} />
+            </View>
+            <Text style={styles.feedbackTitle}>
+              {EMPTY_TITLES[selectedFilter]}
+            </Text>
+            <Text style={styles.feedbackDescription}>
+              {selectedFilter === "all"
+                ? "Tus recorridos aparecerán aquí cuando estén registrados."
+                : "No hay recorridos con este estado. Prueba otro filtro."}
             </Text>
           </View>
-        ) : trips.length > 0 ? (
-          trips.map((ride) => {
-            const statusUI = ride.status;
-            const firstReservation = ride.reservations[0];
-            const tripRating = ride.rating || 0; // Valor por defecto 0 si no hay rating
-            
+        ) : (
+          trips.map((trip) => {
+            const status = STATUS[trip.status as StatusTrip];
+            const reservation =
+              trip.reservations.find((item) => item.status === "ACCEPTED") ??
+              trip.reservations[0];
+            const passengers = trip.totalPassengers ?? 0;
+            const rating = trip.rating ?? 0;
+
             return (
-              <View key={ride.id} style={styles.rideCard}>
-                <View style={styles.rideHeader}>
-                  <View style={styles.dateTimeContainer}>
-                    <Text style={styles.dateText}>
-                      {formatDate(ride.createdAt)}
-                    </Text>
+              <View key={trip.id} style={styles.rideCard}>
+                <View style={styles.cardHeader}>
+                  <View style={styles.tripInfo}>
+                    <Ionicons name="calendar-outline" size={16} color={colors.primary} />
+                    <Text style={styles.dateText}>{formatDate(trip.createdAt)}</Text>
                   </View>
                   <View
                     style={[
                       styles.statusBadge,
-                      statusUI === StatusTrip.Completed
-                        ? styles.statusCompleted
-                        : statusUI === StatusTrip.Canceled
-                          ? styles.statusCancelled
-                          : styles.statusCompleted,
+                      { backgroundColor: status?.background ?? colors.light },
                     ]}
                   >
-                    <Text style={styles.statusText}>
-                      {statusUI === StatusTrip.Completed
-                        ? "Completado"
-                        : statusUI === StatusTrip.Canceled
-                          ? "Cancelado"
-                          : statusUI === StatusTrip.InProgress
-                            ? "En curso"
-                            : "Disponible"}
+                    <Text style={[styles.statusText, { color: status?.color ?? colors.muted }]}>
+                      {status?.label ?? "Estado desconocido"}
                     </Text>
                   </View>
                 </View>
 
-                <View style={styles.passengerInfo}>
-                  <View style={styles.avatarPlaceholder}>
-                    <Ionicons name="people" size={20} color={colors.white} />
-                  </View>
-                  <View style={styles.passengerDetails}>
-                    <Text style={styles.passengerName}>
-                      {ride.totalPassengers} pasajero(s)
-                    </Text>
-                    {tripRating > 0 && renderRating(tripRating)}
-                  </View>
-                </View>
+                {trip.tripNumber ? (
+                  <Text style={styles.tripNumber}>Viaje #{trip.tripNumber}</Text>
+                ) : null}
 
                 <View style={styles.routeContainer}>
                   <View style={styles.locationMarker}>
@@ -256,50 +232,50 @@ const DriverRidesScreen = () => {
                     <View style={[styles.marker, styles.destinationMarker]} />
                   </View>
                   <View style={styles.locationTexts}>
-                    <Text style={styles.location} numberOfLines={1}>
-                      {firstReservation?.route.origin}
-                    </Text>
-                    <Text style={styles.location} numberOfLines={1}>
-                      {firstReservation?.route.destination}
-                    </Text>
+                    <View style={styles.routeLocation}>
+                      <Text style={styles.routeLabel}>ORIGEN</Text>
+                      <Text style={styles.location} numberOfLines={2}>
+                        {reservation?.route?.origin || "Origen no registrado"}
+                      </Text>
+                    </View>
+                    <View style={styles.routeLocation}>
+                      <Text style={styles.routeLabel}>DESTINO</Text>
+                      <Text style={styles.location} numberOfLines={2}>
+                        {reservation?.route?.destination || "Destino no registrado"}
+                      </Text>
+                    </View>
                   </View>
                 </View>
 
-                <TouchableOpacity
-                  style={styles.detailsButton}
-                  onPress={() => viewDetails(ride.id)}
-                >
-                  <Text style={styles.detailsButtonText}>
-                    Ver detalles del viaje
-                  </Text>
-                  <MaterialIcons
-                    name="keyboard-arrow-right"
-                    size={20}
-                    color={colors.primary}
-                  />
-                </TouchableOpacity>
+                <View style={styles.cardFooter}>
+                  <View style={styles.tripStats}>
+                    <Ionicons name="people-outline" size={17} color={colors.muted} />
+                    <Text style={styles.statText}>
+                      {passengers} {passengers === 1 ? "pasajero" : "pasajeros"}
+                    </Text>
+                    {rating > 0 ? (
+                      <View style={styles.ratingInfo}>
+                        <Ionicons name="star" size={15} color="#E1A500" />
+                        <Text style={styles.statText}>{rating}</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                  <TouchableOpacity
+                    style={styles.detailsButton}
+                    onPress={() => viewDetails(trip.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Ver detalles del viaje ${trip.tripNumber || ""}`}
+                  >
+                    <Text style={styles.detailsButtonText}>Detalles</Text>
+                    <Ionicons name="arrow-forward" size={16} color={colors.primary} />
+                  </TouchableOpacity>
+                </View>
               </View>
             );
           })
-        ) : (
-          <View style={styles.emptyState}>
-            <Ionicons name="time-outline" size={64} color={colors.muted} />
-            <Text style={styles.emptyStateTitle}>No hay viajes</Text>
-            <Text style={styles.emptyStateText}>
-              {selectedFilter === "Canceled"
-                ? "No tienes viajes cancelados"
-                : selectedFilter === "Completed"
-                  ? "No tienes viajes completados"
-                  : selectedFilter === "InProgress"
-                    ? "No tienes viajes en curso"
-                    : selectedFilter === "Available"
-                      ? "No tienes viajes disponibles"
-                      : "Aún no tienes historial de viajes"}
-            </Text>
-          </View>
         )}
       </ScrollView>
-    </>
+    </View>
   );
 };
 

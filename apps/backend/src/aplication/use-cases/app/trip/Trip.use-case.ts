@@ -4,11 +4,13 @@ import { TripDetailsDto, VehiclePhotosDto } from 'src/aplication/dtos/app/trip/t
 import { runTripInterface } from 'src/aplication/interfaces/app/trips/runtrip.interface';
 import { PrismaTripRepository } from 'src/infrastructure/persistence/prisma/app/trip/Trip.repository';
 import { PresenceGateway } from 'src/presentation/websocket/presence/presence.gateway';
+import { ChatGateway } from 'src/presentation/websocket/chat/chat-gateway';
 @Injectable()
 export class TripUseCase {
   constructor(
     private readonly tripRepository: PrismaTripRepository,
     private readonly presenceGateway: PresenceGateway,
+    private readonly chatGateway: ChatGateway,
   ) { }
 
   async findAll(): Promise<any> {
@@ -42,6 +44,7 @@ export class TripUseCase {
       accountId,
       data,
     );
+    await this.chatGateway.notifyTripClosed(tripId);
     // 📡 Notificar a TODOS los pasajeros que el viaje empezó
     for (const passengerId of passengerIds) {
       this.presenceGateway.notifyRUNTRIP(passengerId!, 'TripCompleted');

@@ -22,7 +22,6 @@ type Props = {
     document: DocumentData | null;
     isUploading: boolean;
     onUpload: () => void;
-    onEditNumber: () => void;
     onRemove: () => void;
 };
 
@@ -31,15 +30,9 @@ const DocumentCard = ({
     document,
     isUploading,
     onUpload,
-    onEditNumber,
     onRemove,
 }: Props) => {
-    const isComplete =
-        document &&
-        document.uri &&
-        document.documentNumber &&
-        document.validFrom &&
-        document.validUntil;
+    const isComplete = !!document?.uri;
 
     return (
         <View
@@ -62,49 +55,11 @@ const DocumentCard = ({
                     <Text style={styles.documentTitle}>{doc.title}</Text>
                     <Text style={styles.documentDescription}>{doc.description}</Text>
 
-                    {document?.uri && (
-                        <View style={{ marginTop: 4 }}>
-                            {document.documentNumber ? (
-                                <Text style={styles.documentNumber}>
-                                    Número: {document.documentNumber}
-                                </Text>
-                            ) : (
-                                <TouchableOpacity
-                                    onPress={onEditNumber}
-                                    style={styles.addNumberButton}
-                                >
-                                    <Text style={styles.addNumberText}>+ Agregar número</Text>
-                                </TouchableOpacity>
-                            )}
-
-                            {document.validFrom ? (
-                                <Text style={styles.documentNumber}>
-                                    Válido desde: {document.validFrom}
-                                </Text>
-                            ) : document.documentNumber ? (
-                                <TouchableOpacity
-                                    onPress={onEditNumber}
-                                    style={styles.addNumberButton}
-                                >
-                                    <Text style={styles.addNumberText}>+ Agregar fechas</Text>
-                                </TouchableOpacity>
-                            ) : null}
-
-                            {document.validUntil && (
-                                <Text style={styles.documentNumber}>
-                                    Válido hasta: {document.validUntil}
-                                </Text>
-                            )}
-                        </View>
-                    )}
                 </View>
             </View>
 
             {document?.uri ? (
                 <View style={styles.documentActions}>
-                    <TouchableOpacity onPress={onEditNumber} style={styles.editButton}>
-                        <Ionicons name="pencil" size={20} color={colors.primary} />
-                    </TouchableOpacity>
                     <View style={styles.documentPreview}>
                         <Image
                             source={{ uri: document.uri }}

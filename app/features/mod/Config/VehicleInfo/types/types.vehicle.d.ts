@@ -4,11 +4,24 @@ export type Account = {
     phone: string;
     status: string;
 };
-export type Photos = {
+export type ReviewStatus = "Pending" | "Approved" | "Rejected";
+export type ReviewItem = {
     id: string;
+    type: string;
+    status: ReviewStatus;
+    rejectionReason: string | null;
+};
+export type Photos = ReviewItem & {
     url: string;
     description: string | null;
 };
+export type VehicleDocument = ReviewItem & {
+    fileUrl: string | null;
+    number: string | null;
+    validFrom: string | null;
+    validUntil: string | null;
+};
+export type DriverFace = ReviewItem & { url: string };
 export type Vehicles = {
     id: string;
     brand: string;
@@ -20,6 +33,7 @@ export type Vehicles = {
     color: string;
     floors: number;
     photos: Photos[];
+    documents: VehicleDocument[];
 };
 export type DriverScore = {
     id: string;
@@ -31,6 +45,8 @@ export type MpAccount = {
 export type DriverProfile = {
     id: string;
     status: string;
+    rejectionReason: string | null;
+    faces: DriverFace[];
     vehicles: Vehicles[];
     driverScore: DriverScore
     mpAccount: MpAccount

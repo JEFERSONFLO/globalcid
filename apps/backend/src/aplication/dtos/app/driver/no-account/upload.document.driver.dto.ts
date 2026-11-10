@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { VehicleDocumentType } from 'generated/prisma/client';
 import { IsEnum, IsOptional, IsString, IsUrl } from 'class-validator';
 
@@ -25,26 +25,29 @@ export class UploadDocumentDto {
   @IsEnum(VehicleDocumentType)
   type!: VehicleDocumentType;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Número del documento a subir',
     example: '1452-ad41-5',
   })
+  @IsOptional()
   @IsString()
-  number!: string;
+  number?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Fecha desde que el documento es válido (YYYY-MM-DD)',
     example: '2023-01-01',
   })
+  @IsOptional()
   @IsString()
-  validFrom!: string;
+  validFrom?: string;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'Fecha hasta que el documento es válido (YYYY-MM-DD)',
     example: '2024-01-01',
   })
+  @IsOptional()
   @IsString()
-  validUntil!: string;
+  validUntil?: string;
 
   @ApiProperty({
     description: 'URL del archivo subido',
@@ -53,5 +56,4 @@ export class UploadDocumentDto {
   @IsOptional()
   @IsUrl()
   fileUrl?: string;
-
 }

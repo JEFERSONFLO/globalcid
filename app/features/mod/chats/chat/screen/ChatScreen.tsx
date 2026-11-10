@@ -9,37 +9,25 @@ import {
 import HeaderChat from "@/components/HeaderChat";
 import ChatSearch from "@/components/chats/ChatSearch";
 import ChatsList from "@/components/chats/ChatsList";
-import { useSocket } from "@/context/WebSocketContext";
+import { useChatSocket } from "@/context/sockets/ChatSocketProvider";
 import { ChatInterface } from "@/features/passenger/chats/chat/interfaces/Chats.interface";
 import { colors } from "@/theme/colors";
 import { router, useLocalSearchParams } from "expo-router";
-import { MarkMessageService } from "../service/markmessage.service";
+import { useChats } from "../hooks/useChats";
 
 const ChatsDriverScreen = () => {
   const { name } = useLocalSearchParams();
 
   const [search, setSearch] = useState<string>(name ? String(name) : "");
 
-  const [chats, setChats] = useState<ChatInterface[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const { getDriverChats, chatSocket } = useSocket();
-  // manejar respuesta del socket
-  useEffect(() => {
-    if (!chatSocket) return;
-
-    const handleUserChats = (data: ChatInterface[]) => {
-      console.log("📦 Chats recibidos en pantalla:", data);
-      setChats(data);
-      setLoading(false);
-    };
-
-    chatSocket.on("userChats", handleUserChats);
-    return () => {
-      chatSocket.off("userChats", handleUserChats);
-    };
-  }, [chatSocket]);
-
+  const { getDriverChats, driverChats: liveChats } = useChatSocket();
+  const { chats: restChats, loading, loadMore, refetch } = useChats(search);
+  const chats = Array.from(
+    new Map(
+      [...restChats, ...liveChats].map((chat) => [chat.id, chat]),
+    ).values(),
+  ).sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
   // búsqueda con debounce
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -50,23 +38,20 @@ const ChatsDriverScreen = () => {
 
   // solicitar chats al cambiar búsqueda
   useEffect(() => {
-    if (!getDriverChats) return;
-    setLoading(true);
     try {
       getDriverChats(search);
     } catch (err) {
       setError("Error al obtener los chats");
-      setLoading(false);
     }
   }, [search, getDriverChats]);
 
-  const refetch = () => {
-    if (getDriverChats) getDriverChats(search);
+  const handleRefresh = () => {
+    getDriverChats(search);
+    void refetch();
   };
 
-  const handlePressChat = async (item: ChatInterface) => {
+  const handlePressChat = (item: ChatInterface) => {
     try {
-      await MarkMessageService({ conversationId: item.id });
       router.push({
         pathname: "/mod/chat/messages/Messages",
         params: {
@@ -75,6 +60,8 @@ const ChatsDriverScreen = () => {
           avatar: item.avatar,
           fullname: item.name,
           phone: item.phone,
+          canWrite: String(item.canWrite !== false),
+          closedMessage: item.closedMessage ?? "",
         },
       });
     } catch (error) {
@@ -106,7 +93,8 @@ const ChatsDriverScreen = () => {
           {!loading && !error && (
             <ChatsList
               data={chats}
-              onRefresh={refetch}
+              onRefresh={handleRefresh}
+              onEndReached={loadMore}
               onPressItem={handlePressChat}
               userType="driver"
             />

@@ -68,6 +68,12 @@ export default function DriverCard({ item, onPress, showConnection = true }: Pro
                 </View>
             </View>
 
+            {item.farePerSeat != null && (
+                <Text style={{ color: "#7129B8", fontWeight: "700", marginTop: 4 }}>
+                    S/ {Number(item.farePerSeat).toFixed(2)} por asiento
+                </Text>
+            )}
+
             {/* Estado de conexión compacto */}
             {showConnection && (isOnline !== undefined || lastSeen) && (
                 <View style={styles.connectionStatus}>

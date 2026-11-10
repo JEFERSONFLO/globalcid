@@ -1,24 +1,28 @@
-import { deleteUser } from "@/services/sqlite/sqliteService";
+import { clearChatCache, deleteUser } from "@/services/sqlite/sqliteService";
 import { deleteToken } from "@/services/asyncStorageService";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
 
 /**
  * Limpia los datos locales del usuario sin decidir navegación.
  */
 export function useClearUserData() {
-    const clearUserData = useCallback(async () => {
-        try {
-            await deleteUser();
-        } catch (error) {
-            console.error("Error eliminando el usuario local:", error);
-        }
+  const queryClient = useQueryClient();
+  const clearUserData = useCallback(async () => {
+    try {
+      await Promise.all([deleteUser(), clearChatCache()]);
+    } catch (error) {
+      console.error("Error eliminando los datos locales:", error);
+    }
 
-        await Promise.allSettled([
-            deleteToken(),
-            AsyncStorage.multiRemove(["isDriver", "status", "isDriverMode"]),
-        ]);
-    }, []);
+    queryClient.removeQueries({ queryKey: ["chat-messages"] });
 
-    return clearUserData;
+    await Promise.allSettled([
+      deleteToken(),
+      AsyncStorage.multiRemove(["isDriver", "status", "isDriverMode"]),
+    ]);
+  }, [queryClient]);
+
+  return clearUserData;
 }

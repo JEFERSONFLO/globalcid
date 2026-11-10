@@ -32,6 +32,7 @@ export interface NotificationData {
   passengerAvatar?: string;
   driverId: string;
   createdAt: string;
+  expiresAt?: string;
   succes: boolean;
 }
 @WebSocketGateway({
@@ -110,7 +111,8 @@ export class PresenceGateway
   public notifyACTION(
     passengerId: string,
     statusReservation: string,
-    tripId?: string,
+    reservationId?: string,
+    actualTripId?: string,
   ) {
     const userSockets = this.presenceService.getSocketsByUserId(passengerId);
 
@@ -119,7 +121,8 @@ export class PresenceGateway
         const payload = {
           status: statusReservation,
           passengerId,
-          tripId,
+          reservationId,
+          tripId: actualTripId ?? reservationId,
         };
 
         // 👀 Aquí mostramos todo lo que se envía
@@ -138,6 +141,13 @@ export class PresenceGateway
       );
     }
   }
+  public notifyReservationExpiredForDriver(driverId: string, reservationId: string) {
+    const sockets = this.presenceService.getSocketsByUserId(driverId);
+    for (const socketId of sockets ?? []) {
+      this.server.to(socketId).emit('reservationExpired', { reservationId });
+    }
+  }
+
   public notifyRUNTRIP(userId: string, event: string) {
     const userSockets = this.presenceService.getSocketsByUserId(userId);
 

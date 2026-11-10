@@ -1,107 +1,175 @@
 import ChatInput from "@/components/chats/content/ChatInput";
 import HeaderChatConversation from "@/components/chats/header/HeaderChatConversation";
 import OptionsModal from "@/components/OptionsModal";
+import { useChatSocket } from "@/context/sockets/ChatSocketProvider";
+import { useAssignedStatus } from "@/features/Driver/detailsDriver/hooks/useAssignedStatus";
+import { useChatMessages } from "@/features/passenger/chats/content/conversation/hook/useMessages";
+import { Message } from "@/features/passenger/chats/content/conversation/interfaces/Message.interface";
+import { colors } from "@/theme/colors";
+import { FontAwesome } from "@expo/vector-icons";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
-import { router } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
   Linking,
+  Platform,
   StatusBar,
   Text,
   View,
 } from "react-native";
-
-import { useSocket } from "@/context/WebSocketContext";
-
-import { Message } from "@/features/passenger/chats/content/conversation/interfaces/Message.interface";
-
-import { colors } from "@/theme/colors";
-import { FontAwesome } from "@expo/vector-icons";
-import { useLocalSearchParams } from "expo-router";
-import { useMessages } from "../hook/useMessages";
 import { styles } from "../styles/styles";
-import { useAssignedStatus } from "@/features/Driver/detailsDriver/hooks/useAssignedStatus";
 
 const ConversationScreen: React.FC = () => {
   const flatListRef = useRef<FlatList>(null);
+  const isConversationFocused = useRef(false);
   const [inputText, setInputText] = useState("");
   const [showCallOptions, setShowCallOptions] = useState(false);
-  const { id, to, avatar, fullname, phone } = useLocalSearchParams(); // id de la URL
-  const avataruri = String(avatar);
-  const fullnames = String(fullname);
-  const phones = String(phone);
-
-  const driverId = String(to);
-  const { statusData } = useAssignedStatus(driverId);
-  const { lastMessage, sendMessage } = useSocket(); // Hook para obtener último mensaje
-
-  const { messages: apiMessages, loading, error } = useMessages(id as string);
-
   const [messages, setMessages] = useState<Message[]>([]);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const {
+    id,
+    to,
+    avatar,
+    fullname,
+    phone,
+    canWrite: initialCanWrite,
+    closedMessage: initialClosedMessage,
+  } = useLocalSearchParams();
+  const chatId = String(id || "");
+  const { statusData } = useAssignedStatus(String(to || ""));
+  const { chatSocket, sendMessage } = useChatSocket();
+  const [canWrite, setCanWrite] = useState(initialCanWrite !== "false");
+  const [closedMessage, setClosedMessage] = useState(
+    initialClosedMessage ? String(initialClosedMessage) : "",
+  );
+  const {
+    data: apiMessages,
+    isLoading,
+    isError,
+  } = useChatMessages(chatId, page, 20, "driver");
 
   useEffect(() => {
-    if (apiMessages) {
-      const allMessages: Message[] = [
-        ...(apiMessages.sentMessages || []).map((m): Message => ({
-          id: m.id,
-          text: m.content,
-          type: "text",
-          sender: "USER",
-          timestamp: new Date(m.createdAt),
-        })),
-        ...(apiMessages.receivedMessages || []).map((m): Message => ({
-          id: m.id,
-          text: m.content,
-          type: "text",
-          sender: "DRIVER",
-          timestamp: new Date(m.createdAt),
-        })),
-      ].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+    if (!apiMessages) return;
 
-      setMessages(allMessages);
+    const normalized: Message[] = apiMessages.map((message: any) => ({
+      id: message.id,
+      text: message.content,
+      type: "text",
+      sender: message.isMine ? "USER" : "DRIVER",
+      timestamp: new Date(message.createdAt),
+    }));
+
+    setMessages((current) => {
+      const byId = new Map(current.map((message) => [message.id, message]));
+      normalized.forEach((message) => byId.set(message.id, message));
+      return Array.from(byId.values()).sort(
+        (a, b) => a.timestamp.getTime() - b.timestamp.getTime(),
+      );
+    });
+    setHasMore(normalized.length === 20);
+    setLoadingMore(false);
+
+    if (page === 1) {
+      const timeout = setTimeout(
+        () => flatListRef.current?.scrollToEnd({ animated: false }),
+        100,
+      );
+      return () => clearTimeout(timeout);
     }
-  }, [apiMessages]);
+  }, [apiMessages, page]);
 
   useEffect(() => {
-    if (lastMessage) {
-      const newMessage: Message = {
-        id: Date.now().toString(),
-        text: lastMessage.message,
-        type: "text",
-        sender: "DRIVER",
-        timestamp: new Date(lastMessage.at),
+    if (!chatSocket || !chatId) return;
+
+    const appendMessage = (payload: any, isMine: boolean) => {
+      if (payload.chatId !== chatId) return;
+      setMessages((current) => {
+        if (current.some((message) => message.id === payload.id))
+          return current;
+        return [
+          ...current,
+          {
+            id: payload.id,
+            text: payload.content,
+            type: "text",
+            sender: isMine ? "USER" : "DRIVER",
+            timestamp: new Date(payload.at),
+          },
+        ];
+      });
+      setTimeout(
+        () => flatListRef.current?.scrollToEnd({ animated: true }),
+        100,
+      );
+    };
+
+    const onReceive = (payload: any) => {
+      appendMessage(payload, false);
+      if (payload.chatId === chatId && isConversationFocused.current) {
+        chatSocket.emit("chat:read", { chatId });
+      }
+    };
+    const onSent = (payload: any) => appendMessage(payload, true);
+    const onChatState = (state: any) => {
+      if (state.chatId !== chatId) return;
+      setCanWrite(state.canWrite !== false);
+      setClosedMessage(state.closedMessage || "");
+    };
+    const onChatError = (error: any) => {
+      if (
+        error?.message !==
+        "Este chat ha finalizado debido a que el viaje concluyó"
+      )
+        return;
+      setCanWrite(false);
+      setClosedMessage(error.message);
+    };
+    chatSocket.on("chat:receive_message", onReceive);
+    chatSocket.on("chat:message_sent", onSent);
+    chatSocket.on("chat:state", onChatState);
+    chatSocket.on("chat:error", onChatError);
+    return () => {
+      chatSocket.off("chat:receive_message", onReceive);
+      chatSocket.off("chat:message_sent", onSent);
+      chatSocket.off("chat:state", onChatState);
+      chatSocket.off("chat:error", onChatError);
+    };
+  }, [chatId, chatSocket]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!chatSocket || !chatId) return;
+      isConversationFocused.current = true;
+      const joinAndRead = () => {
+        chatSocket.emit("chat:join_room", { chatId });
+        chatSocket.emit("chat:read", { chatId });
       };
-      setMessages((prev) => [...prev, newMessage]);
-    }
-  }, [lastMessage]);
+      joinAndRead();
+      chatSocket.on("connect", joinAndRead);
+      return () => {
+        isConversationFocused.current = false;
+        chatSocket.off("connect", joinAndRead);
+      };
+    }, [chatId, chatSocket]),
+  );
+
   const handleSendMessage = () => {
-    if (inputText.trim() && sendMessage) {
-      const newMessage: Message = {
-        id: Date.now().toString(),
-        text: inputText,
-        type: "text",
-        sender: "USER",
-        timestamp: new Date(),
-      };
+    const content = inputText.trim();
+    if (!content || !chatId || !chatSocket?.connected) return;
+    sendMessage(chatId, content);
+    setInputText("");
+  };
 
-      // Actualizar mensajes locales
-      setMessages([...messages, newMessage]);
-
-      // Convertir parámetros a string
-      const idchat = String(id);
-      const toUser = String(to);
-
-      // Enviar por socket
-      sendMessage(idchat, toUser, inputText);
-
-      // Limpiar input y desplazar lista
-      setInputText("");
-      flatListRef.current?.scrollToEnd({ animated: true });
-    }
+  const loadMoreMessages = () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    setPage((current) => current + 1);
   };
 
   const formatTime = (date: Date) => {
@@ -109,10 +177,8 @@ const ConversationScreen: React.FC = () => {
       return new Intl.DateTimeFormat(undefined, {
         hour: "numeric",
         minute: "numeric",
-        hour12: undefined,
       }).format(date);
-    } catch (e) {
-      // fallback por si Intl no funciona
+    } catch {
       return format(date, "HH:mm", { locale: es });
     }
   };
@@ -122,44 +188,14 @@ const ConversationScreen: React.FC = () => {
       ? "En línea"
       : statusData?.timeAt
         ? `Última conexión a las ${formatTime(new Date(statusData.timeAt))}`
-        : "Desconocido";
-
-  const renderMessage = ({ item }: { item: Message }) => {
-    const isUser = item.sender === "USER";
-    return (
-      <View
-        style={[
-          styles.messageContainer,
-          isUser ? styles.userMessageContainer : styles.otherMessageContainer,
-        ]}
-      >
-        <View
-          style={[
-            styles.messageBubble,
-            isUser ? styles.userBubble : styles.otherBubble,
-          ]}
-        >
-          <Text
-            style={isUser ? styles.userMessageText : styles.otherMessageText}
-          >
-            {item.text}
-          </Text>
-          <Text style={styles.timestamp}>{formatTime(item.timestamp)}</Text>
-        </View>
-      </View>
-    );
-  };
+        : "Desconectado";
 
   return (
     <>
-      <StatusBar
-        backgroundColor="white"
-        barStyle="dark-content"
-        translucent={false}
-      />
+      <StatusBar backgroundColor="white" barStyle="dark-content" />
       <HeaderChatConversation
-        avatarUri={avataruri}
-        contactName={fullnames}
+        avatarUri={String(avatar || "")}
+        contactName={String(fullname || "Chat")}
         isonline={statusText}
         onCallPress={() => setShowCallOptions(true)}
         onBackPress={() => router.back()}
@@ -167,35 +203,91 @@ const ConversationScreen: React.FC = () => {
 
       <KeyboardAvoidingView
         style={styles.chatContainer}
-        keyboardVerticalOffset={90}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        {loading ? (
+        {isLoading && messages.length === 0 ? (
           <View
             style={{ flex: 1, justifyContent: "center", alignItems: "center" }}
           >
             <ActivityIndicator size="large" color={colors.primary} />
-            <Text style={{ marginTop: 10, color: colors.primary }}>
-              Cargando conversación...
-            </Text>
+          </View>
+        ) : isError && messages.length === 0 ? (
+          <View style={{ padding: 20 }}>
+            <Text>No se pudo sincronizar el historial.</Text>
           </View>
         ) : (
           <FlatList
             ref={flatListRef}
             data={messages}
-            renderItem={renderMessage}
+            renderItem={({ item }) => {
+              const isMine = item.sender === "USER";
+              return (
+                <View
+                  style={[
+                    styles.messageContainer,
+                    isMine
+                      ? styles.userMessageContainer
+                      : styles.otherMessageContainer,
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.messageBubble,
+                      isMine ? styles.userBubble : styles.otherBubble,
+                    ]}
+                  >
+                    <Text
+                      style={
+                        isMine
+                          ? styles.userMessageText
+                          : styles.otherMessageText
+                      }
+                    >
+                      {item.text}
+                    </Text>
+                    <Text style={styles.timestamp}>
+                      {formatTime(item.timestamp)}
+                    </Text>
+                  </View>
+                </View>
+              );
+            }}
             keyExtractor={(item) => item.id}
             style={styles.messagesList}
-            onContentSizeChange={() => flatListRef.current?.scrollToEnd()}
-            onLayout={() => flatListRef.current?.scrollToEnd()}
+            onScroll={({ nativeEvent }) => {
+              if (nativeEvent.contentOffset.y < 200) loadMoreMessages();
+            }}
+            scrollEventThrottle={32}
+            maintainVisibleContentPosition={{ minIndexForVisible: 1 }}
+            ListHeaderComponent={
+              loadingMore ? (
+                <ActivityIndicator size="small" color={colors.primary} />
+              ) : null
+            }
           />
         )}
 
-        <ChatInput
-          inputText={inputText}
-          setInputText={setInputText}
-          onSend={handleSendMessage}
-          onAudioPress={() => console.log("Audio presionado")}
-        />
+        {canWrite ? (
+          <ChatInput
+            inputText={inputText}
+            setInputText={setInputText}
+            onSend={handleSendMessage}
+            onAudioPress={() => undefined}
+          />
+        ) : (
+          <View
+            style={{
+              padding: 16,
+              borderTopWidth: 1,
+              borderTopColor: colors.border,
+            }}
+          >
+            <Text style={{ textAlign: "center", color: colors.muted }}>
+              {closedMessage ||
+                "Este chat ha finalizado debido a que el viaje concluyó"}
+            </Text>
+          </View>
+        )}
       </KeyboardAvoidingView>
 
       <OptionsModal
@@ -207,11 +299,8 @@ const ConversationScreen: React.FC = () => {
             label: "Llamar por voz",
             icon: <FontAwesome name="phone" size={24} color={colors.primary} />,
             onPress: () => {
-              if (phones) {
-                Linking.openURL(`tel:${phones}`);
-              } else {
-                console.log("Número de teléfono no disponible");
-              }
+              const value = String(phone || "");
+              if (value) void Linking.openURL(`tel:${value}`);
             },
           },
         ]}

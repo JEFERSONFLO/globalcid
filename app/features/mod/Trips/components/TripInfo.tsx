@@ -71,7 +71,7 @@ const TripInfo = ({ currentTrip }: TripInfoProps) => {
           <Text style={styles.infoLabel}>Asientos</Text>
         </View>
 
-        {/* Créditos */}
+        {/* Suma de tarifas de las reservas aceptadas; no implica pago confirmado */}
         <View style={styles.infoItem}>
           <View
             style={[
@@ -82,9 +82,9 @@ const TripInfo = ({ currentTrip }: TripInfoProps) => {
             <Ionicons name="cash" size={20} color={colors.success} />
           </View>
           <Text style={[styles.infoValue, { color: colors.success }]}>
-            {currentTrip.totalTripCredits}
+            S/ {Number(currentTrip.totalTripCredits ?? 0).toFixed(2)}
           </Text>
-          <Text style={styles.infoLabel}>Créditos</Text>
+          <Text style={styles.infoLabel}>Tarifa total</Text>
         </View>
 
         {/* Vehículo */}

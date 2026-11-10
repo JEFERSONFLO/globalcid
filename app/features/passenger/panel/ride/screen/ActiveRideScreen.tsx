@@ -215,8 +215,7 @@ const ActiveRideScreen = () => {
                   color={colors.primary}
                 />
                 <Text style={styles.creditText}>
-                  {passenger?.creditsUsed ?? 0} crédito
-                  {passenger?.creditsUsed !== 1 ? "s" : ""}
+                  Tarifa: S/ {Number(passenger?.creditsUsed ?? 0).toFixed(2)}
                 </Text>
               </View>
               <View style={styles.creditItem}>

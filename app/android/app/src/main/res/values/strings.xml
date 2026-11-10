@@ -1,3 +1,7 @@
 <resources>
   <string name="app_name">app-reservas</string>
+  <string name="globalcid_passenger_short">Pasajero</string>
+  <string name="globalcid_passenger_long">GLOBALCID Pasajero</string>
+  <string name="globalcid_driver_short">Conductor</string>
+  <string name="globalcid_driver_long">GLOBALCID Conductor</string>
 </resources>

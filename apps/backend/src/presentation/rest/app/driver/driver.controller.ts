@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { AssignPointDto } from 'src/aplication/dtos/app/driver/assign-point.dto';
+import { FilterTripsDto } from 'src/aplication/dtos/app/driver/filter-trips.dto';
 import { RoutesPreferred } from 'src/aplication/dtos/app/driver/routers.dto';
 
 import { DriverUseCase } from 'src/aplication/use-cases/app/driver/driver/driver.use-case';
@@ -16,6 +17,33 @@ export class DriverController {
   @Get('valid/status')
   async driverValidStatus(@CurrentAccount() account: any) {
     return this.DriverUseCase.driverValid(account.id);
+  }
+
+  @ApiBearerAuth('access-token')
+  @UseGuards(JwtGuard)
+  @Get('history/trips')
+  async historyTrips(
+    @CurrentAccount() account: { id: string },
+    @Query() filters: FilterTripsDto,
+  ) {
+    return this.DriverUseCase.historyTrip(account.id, filters);
+  }
+
+  @ApiBearerAuth('access-token')
+  @UseGuards(JwtGuard)
+  @Get('fare-per-seat')
+  async getFarePerSeat(@CurrentAccount() account: { id: string }) {
+    return this.DriverUseCase.currentFarePerSeat(account.id);
+  }
+
+  @ApiBearerAuth('access-token')
+  @UseGuards(JwtGuard)
+  @Patch('fare-per-seat')
+  async setFarePerSeat(
+    @CurrentAccount() account: { id: string },
+    @Body() data: { farePerSeat: number },
+  ) {
+    return this.DriverUseCase.setFarePerSeat(account.id, data?.farePerSeat);
   }
 
   @ApiBearerAuth('access-token')

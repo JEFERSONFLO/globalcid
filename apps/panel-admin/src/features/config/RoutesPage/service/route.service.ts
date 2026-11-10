@@ -31,6 +31,7 @@ export interface UpdateRouteDto {
     estimatedTime?: number;
     costPerSeat?: number;
     active?: boolean;
+    tripMode?: "RESERVED" | "QUICK" | "BOTH";
 }
 
 export interface ToggleRouteStatusDto {
@@ -52,6 +53,16 @@ export interface Route {
     costPerSeat: number;
     active: boolean;
     tripMode: "RESERVED" | "QUICK" | "BOTH"
+    allowBoth: boolean;
+    _count: { driverLinks: number };
+}
+
+export interface RouteFilters {
+    search?: string;
+    origin?: string;
+    destination?: string;
+    tripMode?: Route["tripMode"];
+    hasDriver?: boolean;
 }
 
 
@@ -88,9 +99,11 @@ export const statusRoute = async (data: ToggleRouteStatusDto, id: string) => {
     }
 };
 export const routesAll = async (page: number,
-    limit: number,): Promise<RouteResponse> => {
+    limit: number, filters: RouteFilters = {}): Promise<RouteResponse> => {
     try {
-        const response = await api.get(`/admin/route/all?page=${page}&limit=${limit}`);
+        const response = await api.get('/admin/route/all', {
+            params: { page, limit, ...filters },
+        });
         return response.data;
     } catch (error) {
         console.error("Error routesAll:", error);

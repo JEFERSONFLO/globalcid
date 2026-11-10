@@ -21,6 +21,9 @@ interface ConfigRoutesProps {
 const ConfigRoutes = ({ theme, showSnackbar }: ConfigRoutesProps) => {
     const statusRouteMutation = useStatusRoute();
     const [searchTerm, setSearchTerm] = useState("");
+    const [originFilter, setOriginFilter] = useState("");
+    const [destinationFilter, setDestinationFilter] = useState("");
+    const [hasDriverFilter, setHasDriverFilter] = useState(false);
 
     const [tripModeFilter, setTripModeFilter] = useState<
         Route["tripMode"] | null
@@ -33,7 +36,13 @@ const ConfigRoutes = ({ theme, showSnackbar }: ConfigRoutesProps) => {
         data: routes,
         refetch: refetchRoutes,
         isPending,
-    } = useRoutesAll(page, limit);
+    } = useRoutesAll(page, limit, {
+        search: searchTerm,
+        origin: originFilter,
+        destination: destinationFilter,
+        tripMode: tripModeFilter ?? undefined,
+        hasDriver: hasDriverFilter || undefined,
+    });
     const [route, setRoute] = useState<Route>();
     const handlePageChange = (newPage: number) => {
         setPage(newPage);
@@ -43,18 +52,7 @@ const ConfigRoutes = ({ theme, showSnackbar }: ConfigRoutesProps) => {
         setLimit(newLimit);
         setPage(1);
     };
-    const filteredRoutes = routes?.data.filter((route) => {
-        const matchesSearch =
-            route.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            route.origin.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            route.destination.toLowerCase().includes(searchTerm.toLowerCase());
-        route.id.toLocaleLowerCase().includes(searchTerm.toLocaleLowerCase())
-
-        const matchesTripMode =
-            tripModeFilter === null || route.tripMode === tripModeFilter;
-
-        return matchesSearch && matchesTripMode;
-    });
+    const filteredRoutes = routes?.data ?? [];
 
 
 
@@ -117,6 +115,11 @@ const ConfigRoutes = ({ theme, showSnackbar }: ConfigRoutesProps) => {
             key: "destination",
         },
         {
+            label: "Conductores",
+            key: "_count",
+            render: (count: Route["_count"]) => count.driverLinks,
+        },
+        {
             label: "Costo/Asiento",
             key: "costPerSeat",
             render: (_, row) => (
@@ -161,7 +164,7 @@ const ConfigRoutes = ({ theme, showSnackbar }: ConfigRoutesProps) => {
                         className="text-xs"
                         style={{ color: theme.palette.text.secondary }}
                     >
-                        {tripModeLabels[row.tripMode]}
+                        {tripModeLabels[row.allowBoth ? "BOTH" : row.tripMode]}
                     </span>
                 </div>
             ),
@@ -235,16 +238,40 @@ const ConfigRoutes = ({ theme, showSnackbar }: ConfigRoutesProps) => {
             <div className="space-y-6">
                 <FilterPanel
                     searchText={searchTerm}
-                    setSearchText={setSearchTerm}
+                    setSearchText={(value) => { setSearchTerm(value); setPage(1); }}
                     showSearch
-                    searchLabel="Buscar rutas disponibles"
+                    searchLabel="Buscar por nombre, origen o destino"
+                    extraActions={
+                        <div className="flex flex-wrap gap-3">
+                            <input
+                                type="search"
+                                aria-label="Filtrar por origen"
+                                placeholder="Origen"
+                                value={originFilter}
+                                onChange={(event) => { setOriginFilter(event.target.value); setPage(1); }}
+                                className="w-40 rounded-lg border px-3 py-2 text-sm outline-none"
+                                style={{ backgroundColor: theme.palette.background.default, color: theme.palette.text.primary, borderColor: theme.palette.divider }}
+                            />
+                            <input
+                                type="search"
+                                aria-label="Filtrar por destino"
+                                placeholder="Destino"
+                                value={destinationFilter}
+                                onChange={(event) => { setDestinationFilter(event.target.value); setPage(1); }}
+                                className="w-40 rounded-lg border px-3 py-2 text-sm outline-none"
+                                style={{ backgroundColor: theme.palette.background.default, color: theme.palette.text.primary, borderColor: theme.palette.divider }}
+                            />
+                        </div>
+                    }
                     filters={[
                         {
                             key: "tripMode",
                             label: "Disponibilidad",
                             value: tripModeFilter,
-                            onChange: (value) =>
-                                setTripModeFilter(value as Route["tripMode"] | null),
+                            onChange: (value) => {
+                                setTripModeFilter(value as Route["tripMode"] | null);
+                                setPage(1);
+                            },
                             options: [
                                 {
                                     label: "Solo reservas",
@@ -260,6 +287,16 @@ const ConfigRoutes = ({ theme, showSnackbar }: ConfigRoutesProps) => {
                                 },
                             ],
                         },
+                        {
+                            key: "hasDriver",
+                            label: "Conductores",
+                            value: hasDriverFilter ? true : null,
+                            onChange: (value) => {
+                                setHasDriverFilter(value === true);
+                                setPage(1);
+                            },
+                            options: [{ label: "Con conductor asignado", value: true }],
+                        },
                     ]}
                 />
                 <div
@@ -270,7 +307,7 @@ const ConfigRoutes = ({ theme, showSnackbar }: ConfigRoutesProps) => {
                     }}
                 >
                     <DataTable
-                        data={filteredRoutes!}
+                        data={filteredRoutes}
                         isLoading={isPending}
                         headerLabel={headers}
                         labelLoading="carando items..."

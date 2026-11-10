@@ -12,7 +12,7 @@ import { styles } from "../styles/styles";
 type Props = {
   driver: any;
   vehicle: any;
-  rideStatus: "PENDING" | "ACCEPTED" | "REJECTED";
+  rideStatus: "PENDING" | "ACCEPTED" | "REJECTED" | "DENIED";
   onContactDriver: () => void;
   onCancelRide: () => void;
 };
@@ -29,6 +29,7 @@ const DriverInfo = ({
       case "ACCEPTED":
         return colors.success;
       case "REJECTED":
+      case "DENIED":
         return colors.error;
       default:
         return colors.muted;
@@ -41,6 +42,8 @@ const DriverInfo = ({
         return "Aceptado";
       case "REJECTED":
         return "Rechazado";
+      case "DENIED":
+        return "Tiempo agotado";
       default:
         return "En espera";
     }
@@ -49,7 +52,7 @@ const DriverInfo = ({
   return (
     <View style={styles.driverSection}>
       <View style={styles.containerStado}>
-        <Text style={styles.sectionTitle}>Esperando</Text>
+        <Text style={styles.sectionTitle}>{rideStatus === "PENDING" ? "Esperando" : "Estado de reserva"}</Text>
         <View
           style={[styles.statusBadge, { backgroundColor: getStatusColor() }]}
         >

@@ -35,6 +35,7 @@ export default function ReservationsSeatsScreen() {
     refetch,
   } = useSeatsVehicleV2(driverId as string);
   const [selectedSeats, setSelectedSeats] = useState<string[]>([]);
+  const farePerSeat = Number(parsedDriver.farePerSeat ?? 0);
   const [isWaitingForDriver, setIsWaitingForDriver] = useState(false);
   const {
     reservation,
@@ -74,6 +75,7 @@ export default function ReservationsSeatsScreen() {
       idDriver: String(driverId),
       idRoute: reouterId,
       idVehicle: vehicleId,
+      quotedFarePerSeat: farePerSeat,
       seats: seatsDataSend,
     };
     console.log("Reservation Data:", reservationData);
@@ -90,6 +92,8 @@ export default function ReservationsSeatsScreen() {
             destination,
             seats: JSON.stringify(seatsDataSend),
             vehicleId,
+            reservationId: createdReservation.id,
+            expiresAt: createdReservation.expiresAt,
           },
         });
       }
@@ -129,6 +133,20 @@ export default function ReservationsSeatsScreen() {
           </Text>
         </View>
 
+        <View style={{ padding: 16, marginBottom: 14,
+            backgroundColor: colors.lightPurple, borderRadius: 12 }}>
+          <Text style={{ color: colors.primary, fontWeight: "700", fontSize: 16 }}>
+            {farePerSeat > 0
+              ? `S/ ${farePerSeat.toFixed(2)} por asiento`
+              : "Tarifa no configurada"}
+          </Text>
+          {selectedSeats.length > 0 && farePerSeat > 0 && (
+            <Text style={{ color: colors.text, marginTop: 4 }}>
+              Total: S/ {(Math.round(farePerSeat * 100) * selectedSeats.length / 100).toFixed(2)}
+            </Text>
+          )}
+        </View>
+
         {loadingSeat ? (
           <>
             <View style={styles.contentLoading}>
@@ -146,9 +164,9 @@ export default function ReservationsSeatsScreen() {
         <TouchableOpacity
           style={[
             styles.registerButton,
-            selectedSeats.length === 0 && styles.registerButtonDisabled,
+            (selectedSeats.length === 0 || farePerSeat <= 0) && styles.registerButtonDisabled,
           ]}
-          disabled={selectedSeats.length === 0 || loadingReservation}
+          disabled={selectedSeats.length === 0 || farePerSeat <= 0 || loadingReservation}
           onPress={handleReservation}
         >
           <Text style={styles.registerButtonText}>

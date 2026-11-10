@@ -4,7 +4,7 @@ import {
     Injectable,
     NotFoundException,
 } from '@nestjs/common';
-import { ReservationStatus, ReservationUsed } from 'generated/prisma/client';
+import { Prisma, ReservationStatus, ReservationUsed } from 'generated/prisma/client';
 import { prisma } from 'src/lib/prisma';
 
 
@@ -161,10 +161,11 @@ export class PrismaReservationActionRepository {
         userId: string,
         creditUsed: number,
         tripId: string,
-        seatReserved: number
+        seatReserved: number,
+        tx: Prisma.TransactionClient,
     ) {
         // Obtener cuenta del usuario
-        const account = await prisma.user.findUnique({
+        const account = await tx.user.findUnique({
             where: { id: userId },
             select: { id: true, account_id: true }
         });
@@ -172,7 +173,7 @@ export class PrismaReservationActionRepository {
         const accountId = account?.account_id || '';
 
         // Obtener suscripción (si existe)
-        const subscripcion = await prisma.subscription.findFirst({
+        const subscripcion = await tx.subscription.findFirst({
             where: { accountId },
             select: {
                 id: true,
@@ -181,7 +182,7 @@ export class PrismaReservationActionRepository {
         });
 
         // Obtener trips gratis usados
-        const freeTrips = await prisma.freeTrip.findMany({
+        const freeTrips = await tx.freeTrip.findMany({
             where: { userId, tripId, used: true },
             select: { id: true }
         });
@@ -206,7 +207,7 @@ export class PrismaReservationActionRepository {
 
             if (tripsAllowed >= seatsToCharge) {
                 // La suscripción cubre todos los asientos restantes
-                await prisma.subscription.update({
+                await tx.subscription.update({
                     where: { id: subscripcion.id },
                     data: {
                         tripsAllowed: tripsAllowed - seatsToCharge
@@ -223,7 +224,7 @@ export class PrismaReservationActionRepository {
                 // La suscripción cubre parcialmente → restamos lo que puede
                 const remainingSeats = seatsToCharge - tripsAllowed;
 
-                await prisma.subscription.update({
+                await tx.subscription.update({
                     where: { id: subscripcion.id },
                     data: {
                         tripsAllowed: 0
@@ -239,7 +240,7 @@ export class PrismaReservationActionRepository {
         // -----------------------------------------
 
         // Obtener registro de créditos
-        const userCredit = await prisma.credit.findUnique({
+        const userCredit = await tx.credit.findUnique({
             where: { userId }
         });
 
@@ -253,7 +254,7 @@ export class PrismaReservationActionRepository {
         }
 
         // Descontar créditos
-        const updatedCredit = await prisma.credit.update({
+        const updatedCredit = await tx.credit.update({
             where: { userId },
             data: {
                 credits: { decrement: creditUsed }

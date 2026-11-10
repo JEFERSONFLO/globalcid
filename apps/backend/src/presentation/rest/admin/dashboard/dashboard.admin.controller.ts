@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiBody, ApiTags } from '@nestjs/swagger';
 import { CreateManyRouteDto, CreateRouteDto } from 'src/aplication/dtos/admin/route.dto';
+import { TripMode } from 'generated/prisma/client';
 import { AdminUseCase } from 'src/aplication/use-cases/admin/admin/admin.use-case';
 import { CurrentAdmin } from 'src/common/decorators/current-admin.decorator';
 import { AdminAuthorized } from 'src/presentation/rest/common/decorators/admin/require-permission.decorator';
@@ -28,6 +29,7 @@ export interface UpdateRouteDto {
   estimatedTime?: number;
   costPerSeat?: number;
   active?: boolean;
+  tripMode?: TripMode;
 }
 
 export interface ToggleRouteStatusDto {
@@ -76,9 +78,14 @@ export class DashboardAdminController {
   @Get('route/all')
   async allRoutes(@CurrentAdmin() admin: any,
     @Query('page') page = '1',
-    @Query('limit') limit = '10') {
+    @Query('limit') limit = '10',
+    @Query('search') search?: string,
+    @Query('origin') origin?: string,
+    @Query('destination') destination?: string,
+    @Query('tripMode') tripMode?: TripMode,
+    @Query('hasDriver') hasDriver?: string) {
     return this.adminUseCase.allRoutes(admin.id, Number(page),
-      Number(limit));
+      Number(limit), { search, origin, destination, tripMode, hasDriver: hasDriver === 'true' });
   }
   /* Conductores Recientes */
   @ApiBearerAuth('access-token')

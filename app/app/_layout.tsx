@@ -1,25 +1,19 @@
-import CustomAlert from "@/components/CustomAlert";
 import { ProvidersResetBoundary } from "@/context/context/useProvidersReset";
 import { DriverModeProvider } from "@/context/DriverModeContext";
 import { NotificationProviderMessage } from "@/context/NotificationProvider";
 import { SessionProvider, useSession } from "@/context/SessionProvider";
 import { ChatSocketProvider } from "@/context/sockets/ChatSocketProvider";
 import { WalletProvider } from "@/context/WalletContext";
-import {
-  useWalletValidation,
-  WalletValidationProvider,
-} from "@/context/WalletValidationContext";
 import { SocketProvider } from "@/context/WebSocketContext";
 import { CurrentTripProvider } from "@/features/mod/dashboard/hooks/useCurrentTrip";
 import { UserMeProvider } from "@/features/user/hooks/useUserMe";
 import { useAppInitialization } from "@/hooks/root/useAppInitialization";
 import { initFirebase } from "@/lib/firebase/init";
-import "@/lib/firebase/notifee/background";
 import { initNotifee } from "@/lib/firebase/notifee/notifee";
 import { useFirebaseNotifications } from "@/lib/firebase/useFirebaseNotifications";
 import "@react-native-firebase/app";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { router, Stack } from "expo-router";
+import { Stack } from "expo-router";
 import "intl";
 import "intl/locale-data/jsonp/en";
 import React, { useEffect } from "react";
@@ -35,35 +29,6 @@ initFirebase();
 function NotificationsWrapper({ children }: { children: React.ReactNode }) {
   useFirebaseNotifications();
   return <>{children}</>;
-}
-
-function WalletAlert() {
-  const { showAlert, alertMessage, alertType, setShowAlert } =
-    useWalletValidation();
-
-  return (
-    <CustomAlert
-      visible={showAlert}
-      title={alertType === "error" ? "Sin saldo disponible" : "Información"}
-      message={alertMessage || "Para continuar, necesitas recargar tu wallet."}
-      buttons={[
-        alertType === "error"
-          ? {
-              text: "Recargar",
-              onPress: () => {
-                router.push("/paymentmethodsScreen");
-                setShowAlert(false);
-              },
-              mode: "default",
-            }
-          : {
-              text: "Aceptar",
-              onPress: () => setShowAlert(false),
-              mode: "default",
-            },
-      ]}
-    />
-  );
 }
 
 function AppNavigator() {
@@ -98,22 +63,17 @@ function AuthenticatedProviders({
   return (
     <DriverModeProvider>
       <WalletProvider>
-        <WalletValidationProvider>
-          <NotificationProviderMessage>
-            <NotificationsWrapper>
-              <CurrentTripProvider>
+        <NotificationProviderMessage>
+          <NotificationsWrapper>
+            <CurrentTripProvider>
+              <UserMeProvider>
                 <SocketProvider>
-                  <ChatSocketProvider>
-                    <UserMeProvider>
-                      {children}
-                      <WalletAlert />
-                    </UserMeProvider>
-                  </ChatSocketProvider>
+                  <ChatSocketProvider>{children}</ChatSocketProvider>
                 </SocketProvider>
-              </CurrentTripProvider>
-            </NotificationsWrapper>
-          </NotificationProviderMessage>
-        </WalletValidationProvider>
+              </UserMeProvider>
+            </CurrentTripProvider>
+          </NotificationsWrapper>
+        </NotificationProviderMessage>
       </WalletProvider>
     </DriverModeProvider>
   );
