@@ -1,6 +1,11 @@
-/* hooks/useStatusReservation.ts */
 import { useSocket } from "@/context/WebSocketContext";
 import { useEffect, useState } from "react";
+
+type ReservationUpdate = {
+  status: string;
+  tripId?: string | null;
+  reservationId?: string;
+};
 
 export const useStatusReservation = (reservationId?: string) => {
   const { socket } = useSocket();
@@ -8,24 +13,18 @@ export const useStatusReservation = (reservationId?: string) => {
   const [tripId, setTripId] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!socket) return;
+    setStatus(null);
+    setTripId(null);
+    if (!socket || !reservationId) return;
 
-    const handleStatusReservation = (data: {
-      status: string;
-      passengerId: string;
-      tripId: string;
-      reservationId?: string;
-    }) => {
-      if (reservationId && data.reservationId && data.reservationId !== reservationId) return;
-      console.log("📢 Estado de tu reservación fue actualizado:", data.status);
-      setStatus(data.status,);
-      setTripId(data.tripId)
+    const handleStatusReservation = (data: ReservationUpdate) => {
+      if (data.reservationId !== reservationId) return;
+      setStatus(data.status);
+      setTripId(data.tripId ?? null);
     };
 
-    // escuchar evento
     socket.on("statusReservation", handleStatusReservation);
 
-    // 🧹 Limpiar al desmontar
     return () => {
       socket.off("statusReservation", handleStatusReservation);
     };

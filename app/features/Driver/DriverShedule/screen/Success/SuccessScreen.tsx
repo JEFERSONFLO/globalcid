@@ -1,6 +1,8 @@
 import Header from "@/components/Header";
+import { useReservationBusId } from "@/features/BusesAvailable/hooks/useReservationBusId";
 import { colors } from "@/theme/colors";
-import { useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
+import { useEffect } from "react";
 
 import {
     ScrollView,
@@ -12,34 +14,42 @@ import {
 
 export default function SuccessScreen() {
     const {
-        reservationId,
-        seatNumbers,
-        driverName,
-        route,
-        departureTime,
-        totalAmount,
+        idReservation,
     } = useLocalSearchParams();
+    const reservationId = idReservation as string;
+    const { data, isLoading, isError, refetch } = useReservationBusId(reservationId);
 
-    // Datos de ejemplo en caso de que no vengan por parámetros
+    useEffect(() => {
+        if (data?.status !== "PENDING") return;
+        const timer = setInterval(() => void refetch(), 3_000);
+        return () => clearInterval(timer);
+    }, [data?.status, refetch]);
+
+    const confirmed = data?.status === "ACCEPTED";
+    const pending = data?.status === "PENDING";
     const reservationData = {
-        id: (reservationId as string) || "RES-123456",
-        seats: (seatNumbers as string) || "A1, A2, A3",
-        driver: (driverName as string) || "Juan Pérez",
-        route: (route as string) || "Lima - Arequipa",
-        departure: (departureTime as string) || "08:00 AM",
-        date: new Date().toLocaleDateString("es-ES", {
+        id: data?.id ?? reservationId,
+        seats: data ? `${data.seatsReserved} asiento(s)` : "—",
+        driver: data?.bus?.name ?? "—",
+        route: data?.bus?.route?.name ?? "—",
+        departure: data?.busAvailability?.departureTime ?? "—",
+        date: data?.busAvailability?.startDate
+          ? new Date(data.busAvailability.startDate).toLocaleDateString("es-ES", {
             weekday: "long",
             year: "numeric",
             month: "long",
             day: "numeric",
-        }),
-        amount: (totalAmount as string) || "S/ 150.00",
-        paymentMethod: "Tarjeta Visa ****1234",
+          })
+          : "—",
+        amount: data?.totalPrice ? `S/ ${data.totalPrice}` : "—",
     };
 
-    const handleReturnToStore = () => { };
+    const handleReturnToStore = () => router.replace("/Shedule/InitialScreenSchedule");
 
-    const handleViewReservation = () => { };
+    const handleViewReservation = () => router.push({
+        pathname: "/Shedule/reservation/ReservationDetails",
+        params: { idReservation: reservationId },
+    });
 
     return (
         <View style={styles.container}>
@@ -53,14 +63,28 @@ export default function SuccessScreen() {
                 {/* Icono de éxito */}
                 <View style={styles.successIconContainer}>
                     <View style={styles.successIcon}>
-                        <Text style={styles.successIconText}>✓</Text>
+                        <Text style={styles.successIconText}>
+                            {confirmed ? "✓" : pending || isLoading ? "…" : "!"}
+                        </Text>
                     </View>
                 </View>
 
                 {/* Título de confirmación */}
-                <Text style={styles.title}>¡Reserva Confirmada!</Text>
+                <Text style={styles.title}>
+                    {confirmed
+                        ? "¡Reserva confirmada!"
+                        : pending || isLoading
+                          ? "Verificando el pago"
+                          : "Pago no confirmado"}
+                </Text>
                 <Text style={styles.subtitle}>
-                    Tu reserva ha sido procesada exitosamente
+                    {confirmed
+                        ? "Mercado Pago confirmó correctamente la operación."
+                        : isError
+                          ? "No se pudo consultar la reserva. Inténtalo nuevamente."
+                          : pending
+                            ? "La reserva seguirá pendiente hasta recibir la confirmación segura."
+                            : "La reserva no fue confirmada por el pago."}
                 </Text>
 
                 {/* Card de información de la reserva */}
@@ -100,15 +124,10 @@ export default function SuccessScreen() {
                     <View style={styles.separator} />
 
                     <View style={styles.detailRow}>
-                        <Text style={styles.detailLabel}>Total pagado:</Text>
-                        <Text style={styles.totalAmount}>{reservationData.amount}</Text>
-                    </View>
-
-                    <View style={styles.detailRow}>
-                        <Text style={styles.detailLabel}>Método de pago:</Text>
-                        <Text style={styles.detailValue}>
-                            {reservationData.paymentMethod}
+                        <Text style={styles.detailLabel}>
+                            {confirmed ? "Total pagado:" : "Importe:"}
                         </Text>
+                        <Text style={styles.totalAmount}>{reservationData.amount}</Text>
                     </View>
                 </View>
 

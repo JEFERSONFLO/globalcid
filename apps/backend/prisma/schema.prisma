@@ -834,12 +834,16 @@ model ReservationBus {
   totalPrice        Decimal?             @db.Decimal(10, 2)
   notes             String?              @db.VarChar(255)
   payments          ReservationPayment[]
+  requestId         String?
 
   // Nuevo campo
   encomienda Boolean @default(false)
 
   // Relación con Encomienda
   encomiendas Encomienda[]
+
+  @@unique([passengerId, requestId])
+  @@index([status, used, createdAt])
 }
 
 model Encomienda {
@@ -1899,7 +1903,7 @@ model CashRegister {
 
   clients         Client[]
   userAssignments UserAssignment[]
-  cashShifts CashShift[]
+  cashShifts      CashShift[]
 }
 
 model UserAssignment {
@@ -2026,14 +2030,48 @@ model BusSeat {
 }
 
 model ReservationPayment {
-  id            String         @id @default(cuid())
-  reservationId String
-  reservation   ReservationBus @relation(fields: [reservationId], references: [id])
-  amount        Decimal        @db.Decimal(10, 2)
-  status        String
-  method        String? // ej. 'CARD', 'CASH', 'TRANSFER'
-  preferenceId  String?        @unique // si usas algún sistema de pago externo
-  createdAt     DateTime       @default(now())
+  id                     String                @id @default(cuid())
+  reservationId          String
+  reservation            ReservationBus        @relation(fields: [reservationId], references: [id])
+  amount                 Decimal               @db.Decimal(10, 2)
+  currency               String?               @db.VarChar(3)
+  status                 String
+  statusDetail           String?
+  method                 String? // ej. 'CARD', 'CASH', 'TRANSFER'
+  preferenceId           String?               @unique // identificador de preferencia externo
+  providerPaymentId      String?               @unique // identificador de pago real del proveedor
+  checkoutUrl            String?
+  providerUpdatedAt      DateTime?
+  approvedAt             DateTime?
+  refundedAt             DateTime?
+  cancelledAt            DateTime?
+  requiresReconciliation Boolean               @default(false)
+  reconciliationReason   String?
+  createdAt              DateTime              @default(now())
+  updatedAt              DateTime              @updatedAt
+  webhookEvents          PaymentWebhookEvent[]
+
+  @@index([reservationId, status])
+}
+
+model PaymentWebhookEvent {
+  id             String              @id @default(cuid())
+  provider       String
+  notificationId String
+  resourceId     String?
+  type           String
+  action         String?
+  status         String              @default("PROCESSING")
+  error          String?
+  paymentId      String?
+  payment        ReservationPayment? @relation(fields: [paymentId], references: [id])
+  attempts       Int                 @default(1)
+  receivedAt     DateTime            @default(now())
+  processedAt    DateTime?
+  updatedAt      DateTime            @updatedAt
+
+  @@unique([provider, notificationId])
+  @@index([paymentId])
 }
 
 enum TyposNotificationCompanyTenant {
@@ -2145,7 +2183,6 @@ model Message {
   createdAt DateTime @default(now())
 }
 
-
 // GLOBALCID_CASH_SHIFTS_PHASE1: manual cash management only; no automatic sale reconciliation.
 enum CashShiftStatus {
   OPEN
@@ -2158,22 +2195,22 @@ enum CashMovementType {
 }
 
 model CashShift {
-  id              String          @id @default(uuid())
-  cashRegisterId  String
-  cashRegister    CashRegister    @relation(fields: [cashRegisterId], references: [id])
-  openedById      String
-  closedById      String?
-  status          CashShiftStatus @default(OPEN)
+  id               String          @id @default(uuid())
+  cashRegisterId   String
+  cashRegister     CashRegister    @relation(fields: [cashRegisterId], references: [id])
+  openedById       String
+  closedById       String?
+  status           CashShiftStatus @default(OPEN)
   // The nullable lock + compound unique prevent two simultaneously OPEN shifts.
-  openLock        String?         @default("OPEN")
-  openingAmount   Decimal         @db.Decimal(12, 2)
-  countedAmount   Decimal?        @db.Decimal(12, 2)
-  expectedAtClose Decimal?        @db.Decimal(12, 2)
-  differenceAmount Decimal?       @db.Decimal(12, 2)
-  openedAt        DateTime        @default(now())
-  closedAt        DateTime?
-  updatedAt       DateTime        @updatedAt
-  movements       CashMovement[]
+  openLock         String?         @default("OPEN")
+  openingAmount    Decimal         @db.Decimal(12, 2)
+  countedAmount    Decimal?        @db.Decimal(12, 2)
+  expectedAtClose  Decimal?        @db.Decimal(12, 2)
+  differenceAmount Decimal?        @db.Decimal(12, 2)
+  openedAt         DateTime        @default(now())
+  closedAt         DateTime?
+  updatedAt        DateTime        @updatedAt
+  movements        CashMovement[]
 
   @@unique([cashRegisterId, openLock])
   @@index([cashRegisterId, openedAt])

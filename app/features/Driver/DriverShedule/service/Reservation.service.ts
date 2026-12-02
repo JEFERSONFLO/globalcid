@@ -12,23 +12,39 @@ export interface ConfirmReservationDto {
     descripcion?: string;
     foto?: string;
     palabraSecreta?: string;
+    idempotencyKey?: string;
+}
+
+export interface IndependentCheckoutResponse {
+    checkoutUrl: string;
+    reservationId: string;
+    expiresAt: string;
 }
 
 export const DriverReservation = async (
     data: ConfirmReservationDto
-): Promise<any> => {
+): Promise<IndependentCheckoutResponse> => {
     try {
         const token = await getToken();
         ensureTokenExists(token);
 
-        const response = await api.post(
-            "/Payments/Independent/create-preference",
-            data,
+        const { idempotencyKey, ...reservationData } = data;
+        const headers = {
+            Authorization: `Bearer ${token}`,
+            ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
+        };
+        const reservationResponse = await api.post(
+            "/independent/reservation/company",
+            reservationData,
             {
-                headers: { Authorization: `Bearer ${token}` },
+                headers,
             }
         );
-        console.log("response data::", response.data);
+        const response = await api.post(
+            "/Payments/Independent/create-preference",
+            { reservationId: reservationResponse.data.id },
+            { headers }
+        );
         return response.data;
     } catch (error: any) {
         console.error("Error in BusReservation:", error);

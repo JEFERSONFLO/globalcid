@@ -23,7 +23,11 @@ import { ReportDriverModal } from "../components/ModalReport";
 import { RateDriverModal } from "../components/RateDriverModal";
 import { useActiveRide } from "../hook/useActiveRide";
 
-const ActiveRideScreen = () => {
+type ActiveRideScreenProps = {
+  tripId?: string;
+};
+
+const ActiveRideScreen = ({ tripId }: ActiveRideScreenProps = {}) => {
   const {
     driver,
     vehicle,
@@ -43,7 +47,7 @@ const ActiveRideScreen = () => {
     statusTrip,
     Reservation,
     refreshTrip,
-  } = useActiveRide();
+  } = useActiveRide(tripId);
 
   const [showReportModal, setShowReportModal] = React.useState(false);
   const [showPickupModal, setShowPickupModal] = React.useState(false);

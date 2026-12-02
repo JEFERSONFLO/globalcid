@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 
 import * as crypto from 'crypto';
 import { PaymentType } from 'generated/prisma/client';
@@ -36,11 +36,12 @@ export class PrismaMercadoPagoRepository {
         return decrypted.toString('utf8');
     }
 
-    async getPaymentGateway(type: PaymentType) {
+    async getPaymentGateway(type: PaymentType, options?: { requireUnique?: boolean }) {
         try {
-            const credentials = await prisma.paymentGatewayConfig.findFirst({
+            const query = {
                 where: { type },
                 select: {
+                    companyId: true,
                     mpAccessTokenProd: true,
                     mpClientIdProd: true,
                     mpClientSecretProd: true,
@@ -49,8 +50,21 @@ export class PrismaMercadoPagoRepository {
                     mpClientIdSandbox: true,
                     mpClientSecretSandbox: true,
                     mpPublicKeySandbox: true,
+                    useSandbox: true,
                 }
-            });
+            };
+            const rows = options?.requireUnique
+                ? await prisma.paymentGatewayConfig.findMany({ ...query, take: 2 })
+                : [await prisma.paymentGatewayConfig.findFirst(query)];
+
+            if (options?.requireUnique && rows.length !== 1) {
+                throw new ServiceUnavailableException(
+                    rows.length === 0
+                        ? `No existe una configuración única de tipo ${type}`
+                        : `Existe más de una configuración de tipo ${type}`,
+                );
+            }
+            const credentials = rows[0];
 
             if (!credentials) {
                 console.error(`No se encontró la configuración de tipo ${type}`);
@@ -58,6 +72,7 @@ export class PrismaMercadoPagoRepository {
             }
 
             return {
+                companyId: credentials.companyId,
                 mpAccessTokenProd: credentials.mpAccessTokenProd
                     ? decryptText(credentials.mpAccessTokenProd)
                     : null,
@@ -85,9 +100,11 @@ export class PrismaMercadoPagoRepository {
                     : null,
 
                 mpPublicKeySandbox: credentials.mpPublicKeySandbox,
+                useSandbox: credentials.useSandbox,
             };
 
         } catch (error) {
+            if (error instanceof ServiceUnavailableException) throw error;
             console.error('Error en getPaymentGateway:', error);
 
             return null;

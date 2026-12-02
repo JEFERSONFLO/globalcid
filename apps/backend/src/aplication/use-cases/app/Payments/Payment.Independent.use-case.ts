@@ -1,175 +1,239 @@
+import {
+  BadRequestException,
+  Injectable,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { createHmac, timingSafeEqual } from 'crypto';
 import MercadoPagoConfig, { Payment, Preference } from 'mercadopago';
-import { IndependentReservationDto } from 'src/aplication/dtos/CompanyTenant/independent/independent.use-case';
+import {
+  CreateIndependentPreferenceDto,
+  IndependentReservationDto,
+} from 'src/aplication/dtos/CompanyTenant/independent/independent.use-case';
 import { PrismaMercadoPagoRepository } from 'src/infrastructure/persistence/prisma/app/payments/mercadoPago.repository';
 import { PrismaPaymentIndependentRepository } from 'src/infrastructure/persistence/prisma/app/payments/payment.independent.repository';
-
-import { Injectable } from '@nestjs/common';
-import { Decimal } from '@prisma/client/runtime/client';
 import { IndependentUseCase } from '../../panelbus/CompanyTenant/independent/independent.use-case';
 
-export interface PaymentInputCompany {
-  reservationId: string;
-  amount: number;
-  status: 'pending' | 'approved' | 'failed';
-  createdAt?: Date;
-  preferenceId: string;
+interface IndependentWebhookInput {
+  body: {
+    id?: string | number;
+    type?: string;
+    action?: string;
+    data?: { id?: string | number };
+  };
+  dataId?: string;
+  xSignature?: string;
+  xRequestId?: string;
 }
+
+export function validateMercadoPagoWebhookSignature(input: {
+  xSignature?: string;
+  xRequestId?: string;
+  dataId?: string;
+  secret?: string;
+}) {
+  if (!input.xSignature || !input.xRequestId || !input.dataId || !input.secret) {
+    throw new UnauthorizedException('Firma de webhook incompleta.');
+  }
+  const parts = new Map(
+    input.xSignature.split(',').map(part => {
+      const [key, ...value] = part.trim().split('=');
+      return [key, value.join('=')];
+    }),
+  );
+  const timestamp = parts.get('ts');
+  const receivedHash = parts.get('v1');
+  if (!timestamp || !receivedHash || !/^[a-fA-F0-9]{64}$/.test(receivedHash)) {
+    throw new UnauthorizedException('Firma de webhook inválida.');
+  }
+  const manifest = `id:${input.dataId};request-id:${input.xRequestId};ts:${timestamp};`;
+  const expectedHash = createHmac('sha256', input.secret).update(manifest).digest('hex');
+  const expected = Buffer.from(expectedHash, 'hex');
+  const received = Buffer.from(receivedHash, 'hex');
+  if (expected.length !== received.length || !timingSafeEqual(expected, received)) {
+    throw new UnauthorizedException('Firma de webhook inválida.');
+  }
+}
+
 @Injectable()
 export class PaymentsIndependentUseCase {
-  private client!: Preference;
-  private paymentClient!: Payment;
   constructor(
     private readonly PaymentIndependentRepository: PrismaPaymentIndependentRepository,
     private readonly prismaMercadoPagoRepository: PrismaMercadoPagoRepository,
     private readonly configService: ConfigService,
     private readonly independentUseCase: IndependentUseCase,
-  ) { }
-  async onModuleInit() {
-    const credentials = await this.prismaMercadoPagoRepository.getPaymentGateway("BUSINESS_SUBSCRIPTION");
-    const accessToken = credentials?.mpAccessTokenProd;
-    if (!accessToken) {
-      //throw new Error('TOKEN_ACCESS_SUB not configured');
-      return
-    }
-
-    const mpClient = new MercadoPagoConfig({ accessToken });
-    this.client = new Preference(mpClient);
-    this.paymentClient = new Payment(mpClient);
-  }
-  async createPreference(userId: string, data: IndependentReservationDto) {
-    const reservation =
-      await this.independentUseCase.reservationcompanyIndependent(userId, data);
-    if (!reservation) {
-      throw new Error('Paquete no encontrado');
-    }
-    const paymentData: PaymentInputCompany = {
-      reservationId: reservation.id,
-      preferenceId: '',
-      status: 'pending',
-      amount: Number(reservation.totalPrice!),
-    };
-    const savedPayment =
-      await this.PaymentIndependentRepository.save(paymentData);
-
-    const item = {
-      id: reservation.id,
-      title: 'Reserva programada',
-      description: 'Reserva programada',
-      quantity: 1,
-      unit_price: Number(reservation.totalPrice!),
-    };
-
-    const response = await this.client
-      .create({
-        body: {
-          items: [
-            {
-              id: item.id,
-              title: item.title,
-              description: item.description,
-              quantity: item.quantity,
-              category_id: 'Packages',
-              unit_price: item.unit_price,
-              currency_id: 'PEN',
-            },
-          ], payment_methods: {
-            excluded_payment_methods: [],
-            installments: 1,
-          },
-          back_urls: {
-            success: `com.fflorescuba.appreservas://Shedule/driver/Success`,
-            failure: 'com.fflorescuba.appreservas://failure',
-            pending: 'com.fflorescuba.appreservas://pending',
-          },
-          external_reference: savedPayment.id,
-        },
-      })
-      .then((res) => res)
-      .catch((err) => {
-        console.error('MercadoPago error:', err);
-        throw err;
-      });
-    await this.PaymentIndependentRepository.updatePreferenceId(
-      savedPayment.id,
-      response.id!,
-    );
-
-    return response;
-  }
-
-  async handleWebhook(paymentData: any) {
-    if (!paymentData || paymentData.type !== 'payment') return;
-    // id que manda el webhook
-    const paymentId = paymentData.data.id;
-    // obtener detalle real desde MercadoPago
-    const payment = await this.paymentClient.get({ id: paymentId });
-    // aquí ya tienes el estado
-    const status = payment.status; // approved | pending | rejected | etc
-    const quantity = new Decimal(payment.transaction_amount || '');
-    console.log('payment data axuliar', payment);
-    const externalPaymentId = payment.external_reference;
-
-    if (status === 'approved') {
-      console.log('externalPaymentId pago', externalPaymentId);
-      /* const datapayment = await this.paymentRepository.getId(externalPaymentId || ''); */
-
-      /*  console.log('pago aprovado paaaass datapayment', datapayment?.id); */
-
-      const payamentUpdate =
-        await this.PaymentIndependentRepository.updateStatus(
-          externalPaymentId || '',
-          'approved',
-        );
-      console.log('payamentUpdate update data', payamentUpdate);
-    }
-
-    if (status === 'rejected') {
-      await this.PaymentIndependentRepository.updateStatus(
-        externalPaymentId || '',
-        'rejected',
-      );
-    }
-  }
-
-  async payoutToDriver(
-    driver: string,
-    pasajeroId: string,
-    creditos: number,
-    reservationId: string,
+  ) {}
+  async createPreference(
+    userId: string,
+    data: CreateIndependentPreferenceDto,
+    idempotencyKey?: string,
   ) {
-    // calcular monto en soles
-    const valorPorCredito = 2; // o sacarlo de tu config
-    const amount = creditos * valorPorCredito;
-
-    const conductor =
-      await this.prismaMercadoPagoRepository.getDriverMPAccount(driver);
-
-    // hacer payout usando SDK
-    if (!conductor) {
-      throw new Error(
-        `No se encontró la cuenta de MercadoPago para el conductor ${driver}`,
+    let reservationId = data.reservationId;
+    if (!reservationId) {
+      const reservation = await this.independentUseCase.reservationcompanyIndependent(
+        userId,
+        data as IndependentReservationDto,
+        idempotencyKey,
       );
+      reservationId = reservation.id;
     }
 
-    const mpClient = new MercadoPagoConfig({
-      accessToken: conductor.accessToken, // del conductor
-    });
-    const paymentClient = new Payment(mpClient);
+    const prepared = await this.PaymentIndependentRepository.preparePayment(userId, reservationId);
+    if (prepared.payment.checkoutUrl && prepared.payment.preferenceId) {
+      return {
+        id: prepared.payment.preferenceId,
+        init_point: prepared.payment.checkoutUrl,
+        reservationId,
+        expiresAt: prepared.expiresAt,
+      };
+    }
 
-    const payment = await paymentClient.create({
+    const gateway = await this.getGateway();
+    const returnUrls = this.getReturnUrls(reservationId);
+    const client = new Preference(
+      new MercadoPagoConfig({
+        accessToken: gateway.accessToken,
+      }),
+    );
+    const response = await client.create({
       body: {
-        transaction_amount: amount,
-        description: `Viaje ${reservationId}`,
-        payer: { email: 'test_user_2154494679021875321@testuser.com' },
-        payment_method_id: 'visa',
-        application_fee: 5, // lo que gana la plataforma
+        items: [
+          {
+            id: reservationId,
+            title: 'Reserva programada',
+            description: 'Reserva de transporte independiente',
+            quantity: 1,
+            category_id: 'transport',
+            unit_price: Number(prepared.payment.amount),
+            currency_id: prepared.payment.currency,
+          },
+        ],
+        payment_methods: { excluded_payment_methods: [], installments: 1 },
+        back_urls: returnUrls,
+        external_reference: prepared.payment.id,
+        expires: true,
+        expiration_date_to: prepared.expiresAt.toISOString(),
       },
+      requestOptions: { idempotencyKey: prepared.payment.id },
     });
+    if (!response.id || !response.init_point) {
+      throw new ServiceUnavailableException('Mercado Pago no devolvió una preferencia utilizable.');
+    }
+    await this.PaymentIndependentRepository.attachPreference(
+      prepared.payment.id,
+      response.id,
+      response.init_point,
+    );
+    return {
+      ...response,
+      reservationId,
+      expiresAt: prepared.expiresAt,
+    };
+  }
 
-    // aquí podrías descontar los créditos del pasajero en tu DB
-    /*     await this.paymentRepository.useCredits(pasajeroId, creditos); */
+  async handleWebhook(input: IndependentWebhookInput) {
+    const gateway = await this.getGateway();
+    const secretName = gateway.useSandbox
+      ? 'MP_ONE_TIME_WEBHOOK_SECRET_SANDBOX'
+      : 'MP_ONE_TIME_WEBHOOK_SECRET_PROD';
+    validateMercadoPagoWebhookSignature({
+      xSignature: input.xSignature,
+      xRequestId: input.xRequestId,
+      dataId: input.dataId,
+      secret: this.configService.get<string>(secretName),
+    });
+    const bodyDataId = input.body.data?.id?.toString();
+    if (!bodyDataId || bodyDataId !== input.dataId) {
+      throw new BadRequestException('El recurso firmado no coincide con el payload.');
+    }
+    if (input.body.type !== 'payment') return { ignored: true };
+    const rawNotificationId = input.body.id?.toString();
+    if (!rawNotificationId) throw new BadRequestException('Notificación sin identificador.');
+    const notificationId = `${gateway.useSandbox ? 'sandbox' : 'production'}:${rawNotificationId}`;
 
-    return payment;
+    const claimed = await this.PaymentIndependentRepository.beginWebhookEvent({
+      notificationId,
+      resourceId: bodyDataId,
+      type: input.body.type,
+      action: input.body.action,
+    });
+    if (!claimed) return { duplicate: true };
+
+    try {
+      const paymentClient = new Payment(
+        new MercadoPagoConfig({
+          accessToken: gateway.accessToken,
+        }),
+      );
+      const payment = await paymentClient.get({ id: bodyDataId });
+      if (!payment.id || payment.id.toString() !== bodyDataId) {
+        throw new BadRequestException('Mercado Pago devolvió otro pago.');
+      }
+      if (
+        !payment.external_reference ||
+        !payment.status ||
+        payment.transaction_amount === undefined ||
+        !payment.currency_id
+      ) {
+        throw new BadRequestException('El pago verificado está incompleto.');
+      }
+      const collectorName = gateway.useSandbox
+        ? 'MP_ONE_TIME_COLLECTOR_ID_SANDBOX'
+        : 'MP_ONE_TIME_COLLECTOR_ID_PROD';
+      const expectedCollectorId = this.configService.get<string>(collectorName);
+      if (!expectedCollectorId) {
+        throw new ServiceUnavailableException(
+          'Falta el identificador del receptor de Mercado Pago para el entorno activo.',
+        );
+      }
+      return await this.PaymentIndependentRepository.processVerifiedPayment(notificationId, {
+        providerPaymentId: payment.id.toString(),
+        internalPaymentId: payment.external_reference,
+        status: payment.status,
+        statusDetail: payment.status_detail,
+        amount: Number(payment.transaction_amount),
+        currency: payment.currency_id,
+        collectorId: payment.collector_id?.toString(),
+        expectedCollectorId,
+        liveMode: payment.live_mode,
+        expectedLiveMode: !gateway.useSandbox,
+        providerUpdatedAt: payment.date_last_updated ? new Date(payment.date_last_updated) : null,
+      });
+    } catch (error) {
+      await this.PaymentIndependentRepository.failWebhookEvent(notificationId, error);
+      throw error;
+    }
+  }
+
+  private async getGateway() {
+    const credentials = await this.prismaMercadoPagoRepository.getPaymentGateway('ONE_TIME', {
+      requireUnique: true,
+    });
+    if (!credentials) {
+      throw new ServiceUnavailableException('La pasarela de pago único no está configurada.');
+    }
+    const accessToken = credentials.useSandbox
+      ? credentials.mpAccessTokenSandbox
+      : credentials.mpAccessTokenProd;
+    if (!accessToken) {
+      throw new ServiceUnavailableException('Falta el token del entorno activo de Mercado Pago.');
+    }
+    return { accessToken, useSandbox: credentials.useSandbox };
+  }
+
+  private getReturnUrls(reservationId: string) {
+    const appendReservation = (value?: string) => {
+      if (!value) {
+        throw new ServiceUnavailableException('Faltan las URLs de retorno del pago independiente.');
+      }
+      const separator = value.includes('?') ? '&' : '?';
+      return `${value}${separator}idReservation=${encodeURIComponent(reservationId)}`;
+    };
+    return {
+      success: appendReservation(this.configService.get<string>('INDEPENDENT_PAYMENT_SUCCESS_URL')),
+      failure: appendReservation(this.configService.get<string>('INDEPENDENT_PAYMENT_FAILURE_URL')),
+      pending: appendReservation(this.configService.get<string>('INDEPENDENT_PAYMENT_PENDING_URL')),
+    };
   }
 }

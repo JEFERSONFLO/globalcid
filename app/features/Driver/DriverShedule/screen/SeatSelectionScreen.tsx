@@ -1,7 +1,7 @@
 import Header from "@/components/Header";
 import { colors } from "@/theme/colors";
 import { router, useLocalSearchParams } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -22,18 +22,47 @@ export default function SeatSelectionScreen() {
 
   const {
     data: busDriver,
-    isLoading,
-    isError,
   } = useSeatsDriver(driverId as string);
 
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>([]);
   const [isReserving, setIsReserving] = useState(false); // Estado para el loading
+  const idempotencyKey = useRef<string | undefined>(undefined);
+  const reservationId = useRef<string | undefined>(undefined);
+  const [checkoutRecovery, setCheckoutRecovery] = useState<{
+    checkoutUrl: string;
+    reservationId: string;
+  }>();
 
   const handleSeatSelection = useCallback((seatIds: string[]) => {
     setSelectedSeatIds(seatIds);
+    idempotencyKey.current = undefined;
+    reservationId.current = undefined;
+    setCheckoutRecovery(undefined);
   }, []);
 
   const { mutate: reserveDriver } = useDriverReservation();
+
+  const openCheckout = async (checkout: {
+    checkoutUrl: string;
+    reservationId: string;
+  }) => {
+    setIsReserving(true);
+    try {
+      await Linking.openURL(checkout.checkoutUrl);
+    } catch (error) {
+      console.error("No se pudo abrir la URL:", error);
+      Alert.alert(
+        "No se pudo abrir el pago",
+        "La reserva sigue pendiente. Puedes intentar abrir el mismo pago nuevamente.",
+        [
+          { text: "Cerrar", style: "cancel" },
+          { text: "Reintentar", onPress: () => void openCheckout(checkout) },
+        ]
+      );
+    } finally {
+      setIsReserving(false);
+    }
+  };
 
   const handleSendPackage = () => {
     router.push({
@@ -49,6 +78,10 @@ export default function SeatSelectionScreen() {
   };
 
   const handleReserve = () => {
+    if (checkoutRecovery) {
+      void openCheckout(checkoutRecovery);
+      return;
+    }
     if (selectedSeatIds.length === 0) {
       return Alert.alert(
         "Sin asientos",
@@ -60,29 +93,36 @@ export default function SeatSelectionScreen() {
     setIsReserving(true);
 
     // Datos que se envían al backend
+    idempotencyKey.current ??=
+      `${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const payload = {
       busId: driverId as string,
       idRoute: idRoute as string,
       seatIds: selectedSeatIds.join(","), // El backend espera un string
       busAvailabilityId: busAvailabilityId as string,
+      idempotencyKey: idempotencyKey.current,
     };
 
     console.log("Enviando reserva:", payload);
 
     reserveDriver(payload, {
-      onSuccess: (data: any) => {
+      onSuccess: (data) => {
         console.log("Reservation successful:", data);
         setIsReserving(false); // Desactivar loading
+        reservationId.current = data?.reservationId;
 
         // Si hay URL de checkout, abrirla
-        if (data?.checkoutUrl) {
-          Linking.openURL(data.checkoutUrl).catch((err) =>
-            console.error("No se pudo abrir la URL:", err)
-          );
+        if (data?.checkoutUrl && data.reservationId) {
+          const checkout = {
+            checkoutUrl: data.checkoutUrl,
+            reservationId: data.reservationId,
+          };
+          setCheckoutRecovery(checkout);
+          void openCheckout(checkout);
         } else {
           Alert.alert(
-            "✅ Reserva confirmada",
-            `Asientos reservados: ${selectedSeatIds.join(", ")}`
+            "No se pudo iniciar el pago",
+            "La reserva sigue pendiente. Inténtalo nuevamente para recuperar el mismo pago."
           );
         }
       },
@@ -180,7 +220,9 @@ export default function SeatSelectionScreen() {
               </View>
             ) : (
               <Text style={styles.reserveButtonText}>
-                Reservar {selectedSeatIds.length} asiento(s)
+                {checkoutRecovery
+                  ? "Reintentar pago"
+                  : `Reservar ${selectedSeatIds.length} asiento(s)`}
               </Text>
             )}
           </TouchableOpacity>

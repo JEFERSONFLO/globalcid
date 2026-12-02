@@ -5,8 +5,9 @@ import { Alert, Animated } from "react-native";
 import { useRideActions } from "../hook/useRideActions";
 import { useTripDetails } from "../hook/useTripDetails";
 
-export const useActiveRide = () => {
-    const { tripId } = useLocalSearchParams();
+export const useActiveRide = (tripIdOverride?: string) => {
+    const { tripId: routeTripId } = useLocalSearchParams();
+    const tripId = tripIdOverride ?? (typeof routeTripId === "string" ? routeTripId : undefined);
     const [showRateModal, setShowRateModal] = useState(false);
     const fadeAnim = useState(new Animated.Value(0))[0];
     const { trip: tripdata, sendTripDetails, refreshTrip } = useTripDetails();

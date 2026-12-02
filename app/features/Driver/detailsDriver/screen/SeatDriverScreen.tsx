@@ -92,6 +92,7 @@ export default function ReservationsSeatsScreen() {
             destination,
             seats: JSON.stringify(seatsDataSend),
             vehicleId,
+            credits: (farePerSeat * selectedSeats.length).toFixed(2),
             reservationId: createdReservation.id,
             expiresAt: createdReservation.expiresAt,
           },
